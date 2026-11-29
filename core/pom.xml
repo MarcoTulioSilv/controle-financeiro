@@ -32,6 +32,8 @@
 		<jacoco.version>0.8.16</jacoco.version>
 		<spotbugs-maven-plugin.version>4.10.5.0</spotbugs-maven-plugin.version>
 		<findsecbugs.version>1.14.0</findsecbugs.version>
+		<!-- HTMX da tela web, servido pela própria aplicação (sem CDN). -->
+		<htmx.version>4.0.2</htmx.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -49,6 +51,20 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-data-jpa</artifactId>
+		</dependency>
+		<!--
+			HTMX empacotado como WebJar: o arquivo .js vem dentro de um .jar do Maven Central e é
+			servido em /webjars/htmx.org/... pela própria aplicação. O webjars-locator-lite (versão
+			gerenciada pelo Spring Boot) permite omitir a versão no endereço usado nas páginas.
+		-->
+		<dependency>
+			<groupId>org.webjars.npm</groupId>
+			<artifactId>htmx.org</artifactId>
+			<version>${htmx.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>org.webjars</groupId>
+			<artifactId>webjars-locator-lite</artifactId>
 		</dependency>
 		<!-- Login, sessão, CSRF e hash de senha (RNF02). -->
 		<dependency>
