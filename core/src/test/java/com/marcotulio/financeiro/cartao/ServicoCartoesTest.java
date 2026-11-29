@@ -113,6 +113,19 @@ class ServicoCartoesTest extends TesteDeIntegracao {
         assertThat(contarCartoes()).isZero();
     }
 
+    @Test
+    void listaTodosOsCartoesEmOrdemDeNome() {
+        // Arrange
+        servico.cadastrarSeAusente("bmt", "Banco B", "marco", FECHA_5_VENCE_12);
+        servico.cadastrarSeAusente("amt", "Banco A", "marco", FECHA_5_VENCE_12);
+
+        // Act
+        var todos = servico.listarTodos();
+
+        // Assert
+        assertThat(todos).extracting(CartaoCadastrado::nome).containsExactly("Banco A", "Banco B");
+    }
+
     private int contarCartoes() {
         return jdbc.sql("SELECT COUNT(*) FROM cartao").query(Integer.class).single();
     }

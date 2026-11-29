@@ -73,4 +73,28 @@
     <Bug pattern="IMPROPER_UNICODE"/>
   </Match>
 
+  <!--
+    REDOS: o alerta avisa que um quantificador dentro de outro, como (\.[0-9]{3})+, pode fazer
+    o motor de expressões regulares testar um número exponencial de caminhos. Aqui não pode:
+    cada repetição do grupo começa com um ponto literal, então só há um jeito de casar cada
+    trecho do texto, e o tempo cresce de forma linear com o tamanho dele.
+  -->
+  <Match>
+    <Class name="com.marcotulio.financeiro.compartilhado.ValorEmReais"/>
+    <Method name="&lt;clinit&gt;"/>
+    <Bug pattern="REDOS"/>
+  </Match>
+
+  <!--
+    MODIFICATION_AFTER_VALIDATION: o alerta avisa que mudar um texto depois de validá-lo pode
+    criar um texto que a validação recusaria. Aqui a mudança só tira os pontos de milhar e troca
+    a vírgula por ponto ("1.234,56" → "1234.56"), e o resultado ainda passa pelo construtor do
+    BigDecimal, que recusa qualquer coisa que não seja número.
+  -->
+  <Match>
+    <Class name="com.marcotulio.financeiro.compartilhado.ValorEmReais"/>
+    <Method name="ler"/>
+    <Bug pattern="MODIFICATION_AFTER_VALIDATION"/>
+  </Match>
+
 </FindBugsFilter>

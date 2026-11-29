@@ -5,6 +5,9 @@ import com.marcotulio.financeiro.cadastro.ServicoCategorias;
 import com.marcotulio.financeiro.cadastro.ServicoDestinatarios;
 import com.marcotulio.financeiro.cartao.FaturaRegistrada;
 import com.marcotulio.financeiro.cartao.ServicoFaturas;
+import java.time.YearMonth;
+import java.util.List;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -72,6 +75,19 @@ public class ServicoLancamentos {
         }
         lancamento.alterar(conferir(dados));
         return lancamento.paraConsulta();
+    }
+
+    /** Os lançamentos do mês de referência, em ordem de data da compra, inclusive as parcelas. */
+    @Transactional(readOnly = true)
+    public List<LancamentoRegistrado> listarDoMes(YearMonth mesReferencia) {
+        return lancamentos.listarDoMes(mesReferencia.atDay(1)).stream()
+                .map(Lancamento::paraConsulta)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<LancamentoRegistrado> buscarPorId(long lancamentoId) {
+        return lancamentos.findById(lancamentoId).map(Lancamento::paraConsulta);
     }
 
     /**

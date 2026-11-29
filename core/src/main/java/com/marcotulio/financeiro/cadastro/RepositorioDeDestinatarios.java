@@ -1,5 +1,6 @@
 package com.marcotulio.financeiro.cadastro;
 
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.repository.Repository;
 
@@ -17,4 +18,6 @@ interface RepositorioDeDestinatarios extends Repository<Destinatario, Long> {
 
     /** A comparação segue a collation da coluna: {@code @MT} encontra {@code @mt}. */
     Optional<Destinatario> findByMarcacaoBot(String marcacaoBot);
+
+    List<Destinatario> findAllByOrderByNome();
 }

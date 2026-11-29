@@ -311,6 +311,61 @@ class ServicoLancamentosTest extends TesteDeIntegracao {
                 .hasMessage("Lançamento não encontrado: -1.");
     }
 
+    // ----- consulta -----
+
+    @Test
+    void listaOsLancamentosDoMesDeReferenciaEmOrdemDeDataDaCompra() {
+        // Arrange
+        LancamentoRegistrado dia20 = servico.registrar(
+                exemplo().descricao("Feira").dataCompra(LocalDate.of(2026, 10, 20)).dados(), OrigemLancamento.WEB);
+        LancamentoRegistrado dia5 = servico.registrar(
+                exemplo().descricao("Padaria").dataCompra(LocalDate.of(2026, 10, 5)).dados(), OrigemLancamento.WEB);
+        servico.registrar(exemplo().dataCompra(LocalDate.of(2026, 11, 2)).dados(), OrigemLancamento.WEB);
+
+        // Act
+        var doMes = servico.listarDoMes(YearMonth.of(2026, 10));
+
+        // Assert
+        assertThat(doMes).extracting(LancamentoRegistrado::id).containsExactly(dia5.id(), dia20.id());
+    }
+
+    @Test
+    void listaPeloMesDeReferenciaENaoPeloMesDaCompra() {
+        // Arrange: compra de 21/10 no cartão que fecha no dia 20 entra na fatura de novembro.
+        LancamentoRegistrado noCartao = servico.registrar(
+                exemplo().cartao(amt).dataCompra(LocalDate.of(2026, 10, 21)).dados(), OrigemLancamento.WEB);
+
+        // Act e Assert
+        assertThat(servico.listarDoMes(YearMonth.of(2026, 10))).isEmpty();
+        assertThat(servico.listarDoMes(YearMonth.of(2026, 11)))
+                .extracting(LancamentoRegistrado::id).containsExactly(noCartao.id());
+    }
+
+    @Test
+    void listagemDeixaDeForaOLancamentoExcluidoLogicamente() {
+        // Arrange: no MVP 1 só a T16 exclui (parcelas abatidas), sempre pela coluna excluido_em.
+        LancamentoRegistrado excluido = servico.registrar(exemplo().dados(), OrigemLancamento.WEB);
+        jdbc.sql("UPDATE lancamento SET excluido_em = NOW(3) WHERE id = ?").param(excluido.id()).update();
+
+        // Act e Assert
+        assertThat(servico.listarDoMes(YearMonth.of(2026, 10))).isEmpty();
+    }
+
+    @Test
+    void buscaOLancamentoPeloId() {
+        // Arrange
+        LancamentoRegistrado registrado = servico.registrar(exemplo().dados(), OrigemLancamento.WEB);
+
+        // Act e Assert
+        assertThat(servico.buscarPorId(registrado.id())).contains(registrado);
+    }
+
+    @Test
+    void buscarLancamentoInexistenteNaoEncontraNada() {
+        // Act e Assert
+        assertThat(servico.buscarPorId(-1L)).isEmpty();
+    }
+
     // ----- sem exclusão no MVP 1 -----
 
     @Test

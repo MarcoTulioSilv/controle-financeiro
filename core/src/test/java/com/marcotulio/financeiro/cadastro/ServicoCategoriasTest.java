@@ -107,6 +107,20 @@ class ServicoCategoriasTest extends TesteDeIntegracao {
     }
 
     @Test
+    void listaTodasAsCategoriasInclusiveAsInativasEmOrdemDeNome() {
+        // Arrange: a lista de lançamentos mostra o nome da categoria mesmo depois de desativada.
+        servico.cadastrarSeAusente("Zelador de teste", TipoCategoria.DESPESA, true);
+        servico.cadastrarSeAusente("Antigo emprego de teste", TipoCategoria.RECEITA, false);
+
+        // Act
+        var todas = servico.listarTodas();
+
+        // Assert
+        assertThat(todas).extracting(CategoriaCadastrada::nome)
+                .containsSubsequence("Antigo emprego de teste", "Zelador de teste");
+    }
+
+    @Test
     void desativarTiraACategoriaDasOpcoesMasNaoAApaga() {
         // Arrange
         CategoriaCadastrada categoria =
