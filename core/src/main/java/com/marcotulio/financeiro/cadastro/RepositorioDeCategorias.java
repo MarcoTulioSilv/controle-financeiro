@@ -20,4 +20,6 @@ interface RepositorioDeCategorias extends Repository<Categoria, Long> {
     Optional<Categoria> findByNomeAndTipo(String nome, TipoCategoria tipo);
 
     List<Categoria> findByTipoAndAtivaTrueOrderByNome(TipoCategoria tipo);
+
+    List<Categoria> findAllByOrderByNome();
 }

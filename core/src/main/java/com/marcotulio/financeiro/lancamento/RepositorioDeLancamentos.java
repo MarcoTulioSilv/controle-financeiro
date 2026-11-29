@@ -2,6 +2,7 @@ package com.marcotulio.financeiro.lancamento;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
@@ -18,6 +19,20 @@ interface RepositorioDeLancamentos extends Repository<Lancamento, Long> {
     Lancamento save(Lancamento lancamento);
 
     Optional<Lancamento> findById(Long id);
+
+    /**
+     * Os lançamentos do mês de referência {@code mes} (o dia 1 do mês), em ordem de data da
+     * compra. SQL nativo pelo mesmo motivo da soma abaixo: os excluídos logicamente
+     * ({@code excluido_em}, que a entidade não mapeia) ficam de fora.
+     */
+    @Query(value = """
+            SELECT *
+              FROM lancamento
+             WHERE mes_referencia = :mes
+               AND excluido_em IS NULL
+             ORDER BY data_compra, id
+            """, nativeQuery = true)
+    List<Lancamento> listarDoMes(LocalDate mes);
 
     /**
      * A soma das parcelas da dívida com mês de referência posterior a {@code mes} (o dia 1 de um

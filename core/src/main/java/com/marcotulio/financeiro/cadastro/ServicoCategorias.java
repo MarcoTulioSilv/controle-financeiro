@@ -38,6 +38,17 @@ public class ServicoCategorias {
     }
 
     /**
+     * Todas as categorias, ativas e inativas, em ordem de nome. Usado pela tela de lançamentos,
+     * que mostra o nome da categoria mesmo depois de desativada (RF02).
+     */
+    @Transactional(readOnly = true)
+    public List<CategoriaCadastrada> listarTodas() {
+        return categorias.findAllByOrderByNome().stream()
+                .map(Categoria::paraConsulta)
+                .toList();
+    }
+
+    /**
      * A categoria com o id informado, ativa ou não. Usado pelo lançamento para conferir se a
      * categoria é do mesmo tipo (receita ou despesa) que ele.
      */
