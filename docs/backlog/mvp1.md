@@ -174,13 +174,13 @@ com Hibernate Envers (RNF06, além das colunas da convenção C7).
 - Referências: ERS RF04, RF09, RF18; ADR-007; `modelo-dados.md`, bloco D.
 
 ## T11 — Acesso do Power BI
-- Status: [ ] a fazer
+- Status: [x] concluída
 - Tipo: chore · Branch: `chore/T11-acesso-power-bi`
 - Depende de: T10
 - Objetivo: o Power BI lê as visões com o menor privilégio possível.
 - Critérios de aceitação:
-  - [ ] Script `scripts/mysql/criar-usuario-leitura.sql`, executado pelo Marco com o usuário `root`: cria o usuário de leitura com `SELECT` **apenas** nas visões. A senha não fica no script.
-  - [ ] `docs/powerbi.md`: driver necessário, conexão em `127.0.0.1:3307`, uso exclusivo do Power BI Desktop (nunca publicar no serviço online), e o significado de cada visão.
+  - [x] Script `scripts/mysql/criar-usuario-leitura.sql`, executado pelo Marco com o usuário `root`: cria o usuário de leitura com `SELECT` **apenas** nas visões. A senha não fica no script.
+  - [x] `docs/powerbi.md`: driver necessário, conexão em `127.0.0.1:3307`, uso exclusivo do Power BI Desktop (nunca publicar no serviço online), e o significado de cada visão.
 - Referências: ADR-003, ADR-007.
 
 ## T12 — Importação da planilha
