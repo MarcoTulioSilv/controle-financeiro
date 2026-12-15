@@ -3,8 +3,8 @@
 
 | Campo | Valor |
 |---|---|
-| Versão | 1.4 |
-| Data | 22/11/2026 |
+| Versão | 1.5 |
+| Data | 15/12/2026 |
 | Autor | Marco Túlio Silva Oliveira |
 | Referências de processo | SWEBOK 4.0 (KA Software Requirements); estrutura inspirada na ISO/IEC/IEEE 29148 |
 | Status | Validado — linha de base dos requisitos. Alterações seguem o controle de mudanças (seção 12) |
@@ -222,7 +222,8 @@ Prioridade (MoSCoW): **M** = Must (essencial), **S** = Should (importante), **C*
 - Linhas sem pessoa identificável exigem a escolha do "para quem" na prévia, com opção de atribuição em lote (ex.: todas as linhas de Alimentação → Casa).
 - Categorias da planilha que não correspondem a uma categoria ativa são mapeadas pelo usuário na prévia: para uma categoria ativa, para uma categoria inativa (histórico) ou para uma categoria renomeada (ver Apêndice A).
 - A importação exibe uma prévia antes de gravar.
-**Origem:** Análise da planilha.
+- A estrutura esperada dos arquivos (abas, colunas, saldo inicial e mês de referência) está no Apêndice C.
+**Origem:** Análise da planilha; estrutura do arquivo: controle de mudanças (v1.5).
 
 ### RF12 — Compras parceladas e dívidas (S)
 **Descrição:** Controlar parcelamentos e dívidas como entidades próprias.
@@ -550,6 +551,43 @@ Observações:
 
 ---
 
+## Apêndice C — Estrutura da planilha importada (RF11)
+
+A planilha atual segue o modelo "Orçamento mensal" do Google Planilhas, exportado para `.xlsx`.
+Esta é a estrutura que a importação espera. Os exemplos usam apenas dados fictícios.
+
+### C.1 Arquivos
+- **Um arquivo por mês.** A importação aceita vários arquivos no mesmo envio, e cada um é tratado como um mês.
+- Cada arquivo tem duas abas: **`Resumo`** e **`Transações`**.
+- O mês de cada arquivo é informado (ou confirmado) pelo usuário na prévia.
+
+### C.2 Aba `Transações`
+Duas tabelas lado a lado, com o mesmo cabeçalho na **linha 4**:
+
+| Bloco | Título (linha 2) | Data | Valor | Descrição | Categoria |
+|---|---|---|---|---|---|
+| Despesas | `B2` = "Despesas" | B | C | D | E |
+| Receitas | `G2` = "Renda" | G | H | I | J |
+
+- Os lançamentos começam na **linha 5**. Linhas com as quatro células vazias são ignoradas; cada bloco é lido de forma independente.
+- **Tipo:** vem do bloco (Despesas → despesa; Renda → receita), não do sinal do valor.
+- **Data:** célula do tipo data. Célula de outro tipo é sinalizada na prévia.
+- **Valor:** célula numérica e positiva, convertida para `BigDecimal` com escala 2 (ADR-005). Valor vazio, zero, negativo ou em texto é sinalizado na prévia.
+- **Descrição:** texto livre. Parcelas aparecem no formato **`n de total`** (ex.: "11 de 16 celular") e são sinalizadas para revisão manual (RF11).
+- **Categoria:** nome da categoria da planilha. Quando há pessoa, ela vem no próprio nome, como sufixo (ex.: "Moto MT", "Pessoal Ana"); a prévia converte em categoria + "para quem" (RF13, Apêndice A). Não existe coluna de "para quem" nem de cartão.
+- As linhas 1 a 3 (instruções e títulos) e as colunas K em diante são ignoradas.
+
+### C.3 Aba `Resumo`
+- **Saldo inicial:** célula **`L8`** (numérica), com o rótulo na coluna J da mesma linha.
+- Só o saldo inicial do **mês mais antigo** importado vira o `ajuste_reserva` inicial (RF18). Nos meses seguintes, o `L8` é só o saldo de fechamento do mês anterior e não é gravado, para não contar o mesmo dinheiro duas vezes.
+- As tabelas de planejado ("Renda" e "Despesas", da linha 12 em diante) não são importadas: o orçamento vem dos dados iniciais (T10).
+
+### C.4 Mês de referência e datas
+- Sem coluna de cartão, o mês de referência de cada lançamento importado é o **mês do arquivo**, tratado como informado manualmente (RF01). Assim, uma compra no cartão registrada no mês da fatura continua no mesmo mês da planilha.
+- Datas fora do mês do arquivo são sinalizadas na prévia. Uma data **posterior** ao mês do arquivo exige correção antes de gravar, porque o mês de referência não pode ser anterior ao da compra (RN02).
+
+---
+
 ## Histórico de versões
 
 | Versão | Data | Descrição |
@@ -571,3 +609,4 @@ Observações:
 | 1.2 | 05/10/2026 | Controle de mudanças (máquinas de estado): `desfazer` descarta o rascunho aberto (4.1, 4.4); solicitante pode cancelar solicitação pendente (RF10) |
 | 1.3 | 13/11/2026 | Controle de mudanças (prioridade para substituir a planilha): relatórios do RF09 no Power BI Desktop sobre visões SQL, com usuário somente leitura (ADR-007); hospedagem em nuvem avaliada e descartada |
 | 1.4 | 22/11/2026 | Controle de mudanças (issue #30, adiantamento e quitação de dívidas): RF12 passa a prever o adiantamento por valor pago e valor abatido, com a quitação antecipada como caso particular; pelo bot, o abatimento fica pendente de confirmação na web (RN05); novo formato `abater` (4.1, 4.2 regra 8, 4.3); rastreabilidade do RF12 |
+| 1.5 | 15/12/2026 | Controle de mudanças (estrutura da planilha importada, bloqueio da T12): novo Apêndice C com abas, colunas, saldo inicial (`L8`, só do mês mais antigo) e mês de referência dos lançamentos importados (mês do arquivo); RF11 passa a referenciá-lo |

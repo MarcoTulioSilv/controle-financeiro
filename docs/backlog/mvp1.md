@@ -192,8 +192,8 @@ com Hibernate Envers (RNF06, além das colunas da convenção C7).
   - [ ] Envio do `.xlsx` pela interface web; o arquivo é lido em memória e **nunca** é gravado no disco nem no repositório.
   - [ ] Prévia antes de gravar, com: mapeamento das categorias antigas (para ativas, inativas ou renomeadas), escolha do "para quem" com atribuição em lote, sinalização de parcelas descritas em texto e de datas fora do intervalo esperado.
   - [ ] Lançamentos importados com origem `IMPORTACAO`; o saldo inicial vira um `ajuste_reserva`.
-  - [ ] Testes com uma planilha **sintética** gerada no próprio teste (Apache POI), com a mesma estrutura de abas e colunas descrita no ERS. Os agentes nunca leem a planilha real.
-- Referências: ERS RF11, RF18, Apêndice A.
+  - [ ] Testes com uma planilha **sintética** gerada no próprio teste (Apache POI), com a mesma estrutura de abas e colunas descrita no ERS, Apêndice C. Os agentes nunca leem a planilha real.
+- Referências: ERS RF11, RF18, Apêndices A e C.
 
 ## T13 — Dashboard no Power BI (Marco)
 - Status: [ ] a fazer
