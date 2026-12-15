@@ -83,6 +83,20 @@ class ServicoDestinatariosTest extends TesteDeIntegracao {
         assertThat(servico.buscarPorId(-1L)).isEmpty();
     }
 
+    @Test
+    void listaTodosOsDestinatariosEmOrdemDeNome() {
+        // Arrange
+        servico.cadastrarSeAusente("Visitante", "@vis");
+        servico.cadastrarSeAusente("Ana de teste", "@anateste");
+
+        // Act
+        var todos = servico.listarTodos();
+
+        // Assert
+        assertThat(todos).extracting(DestinatarioCadastrado::nome)
+                .containsSubsequence("Ana de teste", "Visitante");
+    }
+
     private int contarComMarcacao(String marcacaoBot) {
         return jdbc.sql("SELECT COUNT(*) FROM destinatario WHERE marcacao_bot = ?")
                 .param(marcacaoBot)

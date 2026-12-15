@@ -1,5 +1,6 @@
 package com.marcotulio.financeiro.cartao;
 
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.repository.Repository;
 
@@ -15,4 +16,6 @@ interface RepositorioDeCartoes extends Repository<Cartao, Long> {
 
     /** A comparação segue a collation da coluna: {@code BMT} encontra {@code bmt}. */
     Optional<Cartao> findByApelido(String apelido);
+
+    List<Cartao> findAllByOrderByNome();
 }

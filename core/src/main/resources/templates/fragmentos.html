@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+    Pedaços repetidos nas telas do sistema. Cada página os inclui com th:replace, por exemplo:
+    <head th:replace="~{fragmentos :: cabecalho('Lançamentos')}">.
+    (Comentários neste formato são do Thymeleaf e não chegam ao navegador.)
+*/-->
+
+<head th:fragment="cabecalho(titulo)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${titulo} + ' · Controle Financeiro'">Controle Financeiro</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <!--/*
+        HTMX servido pela própria aplicação (WebJar, versão fixada no pom.xml), nunca por CDN:
+        a página não depende da internet nem de um servidor de terceiros.
+    */-->
+    <script th:src="@{/webjars/htmx.org/dist/htmx.min.js}" defer></script>
+</head>
+
+<body>
+<nav class="menu" th:fragment="menu">
+    <a th:href="@{/}">Início</a>
+    <a th:href="@{/lancamentos}">Lançamentos</a>
+    <a th:href="@{/lancamentos/novo}">Novo lançamento</a>
+</nav>
+</body>
+</html>

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: cabecalho(${lancamentoId == null} ? 'Novo lançamento' : 'Editar lançamento')}"></head>
+<!--/* hx-boost: ver o comentário em lancamentos/lista.html. */-->
+<body hx-boost:inherited="true">
+<nav th:replace="~{fragmentos :: menu}"></nav>
+<main>
+    <h1 th:text="${lancamentoId == null} ? 'Novo lançamento' : 'Editar lançamento'">Novo lançamento</h1>
+
+    <!--/*
+        Mesma página para registrar e para editar: muda só o endereço do envio.
+        th:action faz o Thymeleaf incluir o token CSRF num campo oculto.
+        th:object + th:field ligam cada campo a uma propriedade do FormularioLancamento: o
+        campo nasce com o "name", o "id" e o valor já preenchidos.
+    */-->
+    <form th:action="${lancamentoId == null} ? @{/lancamentos} : @{/lancamentos/{id}(id=${lancamentoId})}"
+          th:object="${formulario}" method="post">
+
+        <div th:if="${#fields.hasAnyErrors()}" class="erros" role="alert">
+            <p th:each="erro : ${#fields.allErrors()}" th:text="${erro}">Mensagem de erro</p>
+        </div>
+
+        <fieldset>
+            <legend>Tipo</legend>
+            <label><input type="radio" th:field="*{tipo}" value="DESPESA" required> Despesa</label>
+            <label><input type="radio" th:field="*{tipo}" value="RECEITA" required> Receita</label>
+        </fieldset>
+
+        <label for="valor">Valor (R$)</label>
+        <!--/* Texto, e não número: o valor é digitado no formato brasileiro, 1.234,56. */-->
+        <input type="text" th:field="*{valor}" inputmode="decimal" placeholder="1.234,56"
+               autocomplete="off" required>
+
+        <label for="descricao">Descrição</label>
+        <input type="text" th:field="*{descricao}" maxlength="200" autocomplete="off" required>
+
+        <label for="categoriaId">Categoria</label>
+        <select th:field="*{categoriaId}">
+            <option value="">Escolha a categoria</option>
+            <optgroup label="Despesas">
+                <option th:each="categoria : ${categoriasDeDespesa}" th:value="${categoria.id}"
+                        th:text="${categoria.nome}">Alimentação</option>
+            </optgroup>
+            <optgroup label="Receitas">
+                <option th:each="categoria : ${categoriasDeReceita}" th:value="${categoria.id}"
+                        th:text="${categoria.nome}">Trabalho A</option>
+            </optgroup>
+        </select>
+
+        <!--/* Nenhuma opção vem marcada: o "para quem" é obrigatório e não tem padrão (RF13). */-->
+        <fieldset>
+            <legend>Para quem</legend>
+            <label th:each="destinatario : ${destinatarios}">
+                <input type="radio" th:field="*{destinatarioId}" th:value="${destinatario.id}" required>
+                <span th:text="${destinatario.nome}">Casa</span>
+            </label>
+        </fieldset>
+
+        <label for="dataCompra">Data da compra</label>
+        <input type="date" th:field="*{dataCompra}" required>
+
+        <label for="cartaoId">Cartão</label>
+        <select th:field="*{cartaoId}">
+            <option value="">Sem cartão</option>
+            <option th:each="cartao : ${cartoes}" th:value="${cartao.id}" th:text="${cartao.nome}">Banco A</option>
+        </select>
+
+        <th:block th:if="${lancamentoId == null}">
+            <label for="parcelas">Parcelas</label>
+            <input type="number" th:field="*{parcelas}" min="2" inputmode="numeric">
+            <p class="dica">
+                Só para compra parcelada: informe o valor total da compra. As parcelas vão para a
+                categoria Dívidas, uma por mês.
+            </p>
+        </th:block>
+
+        <label for="mesReferencia">Mês de referência</label>
+        <input type="month" th:field="*{mesReferencia}">
+        <p class="dica">
+            Deixe em branco para calcular: o mês da compra ou, no cartão, o mês da fatura.
+        </p>
+
+        <button type="submit">Salvar</button>
+    </form>
+
+    <p><a th:href="@{/lancamentos}">Voltar à lista</a></p>
+</main>
+</body>
+</html>

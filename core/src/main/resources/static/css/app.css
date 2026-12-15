@@ -1,0 +1,107 @@
+/*
+ * Estilo das telas do sistema, pensado primeiro para o celular (RNF09): uma coluna só, campos
+ * na largura toda e letra de 16px nos campos (abaixo disso, o Safari do iPhone dá zoom ao tocar).
+ * Em telas maiores, a coluna só deixa de crescer.
+ */
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0 auto;
+    max-width: 40rem;
+    padding: 0 1rem 2rem;
+    font-family: system-ui, sans-serif;
+    line-height: 1.4;
+}
+
+nav.menu {
+    display: flex;
+    gap: 1rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid #ccc;
+}
+
+input, select, button {
+    width: 100%;
+    padding: 0.6rem;
+    font-size: 1rem;
+}
+
+input[type="radio"] {
+    width: auto;
+}
+
+label {
+    display: block;
+    margin-top: 0.75rem;
+    font-weight: bold;
+}
+
+fieldset {
+    margin-top: 0.75rem;
+    border: 1px solid #ccc;
+}
+
+fieldset label {
+    display: inline-block;
+    margin-right: 1rem;
+    font-weight: normal;
+}
+
+button {
+    margin-top: 1.25rem;
+    cursor: pointer;
+}
+
+.dica {
+    margin: 0.25rem 0 0;
+    font-size: 0.875rem;
+    color: #555;
+}
+
+.erros, .aviso {
+    padding: 0.5rem 1rem;
+    border-radius: 4px;
+}
+
+.erros {
+    background: #fde8e8;
+    color: #8a1c1c;
+}
+
+.aviso {
+    background: #e6f4ea;
+    color: #1e5631;
+}
+
+.meses {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.lancamentos {
+    list-style: none;
+    padding: 0;
+}
+
+.lancamentos li {
+    padding: 0.75rem 0;
+    border-bottom: 1px solid #eee;
+}
+
+.lancamentos .principal {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.lancamentos .detalhes {
+    font-size: 0.875rem;
+    color: #555;
+}
+
+.receita {
+    color: #1e5631;
+}

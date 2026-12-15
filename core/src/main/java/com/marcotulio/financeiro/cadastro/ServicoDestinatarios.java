@@ -1,5 +1,6 @@
 package com.marcotulio.financeiro.cadastro;
 
+import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,5 +41,13 @@ public class ServicoDestinatarios {
     @Transactional(readOnly = true)
     public Optional<DestinatarioCadastrado> buscarPorId(long destinatarioId) {
         return repositorio.findById(destinatarioId).map(Destinatario::paraConsulta);
+    }
+
+    /** Todos os destinatários, ativos e inativos, em ordem de nome. Usado pela tela de lançamentos. */
+    @Transactional(readOnly = true)
+    public List<DestinatarioCadastrado> listarTodos() {
+        return repositorio.findAllByOrderByNome().stream()
+                .map(Destinatario::paraConsulta)
+                .toList();
     }
 }

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: cabecalho('Lançamentos')}"></head>
+<!--/*
+    hx-boost: o HTMX passa a seguir os links e enviar os formulários por baixo dos panos e troca
+    só o conteúdo do <body>, sem recarregar a página inteira (mais rápido no celular). Sem
+    JavaScript, tudo continua funcionando como links e formulários comuns.
+    O ":inherited" é exigido pelo HTMX 4: sem ele, o atributo não vale para os elementos de dentro.
+*/-->
+<body hx-boost:inherited="true">
+<nav th:replace="~{fragmentos :: menu}"></nav>
+<main>
+    <h1>Lançamentos</h1>
+
+    <nav class="meses" aria-label="Mês de referência">
+        <a th:href="@{/lancamentos(mes=${mesAnterior})}">&lsaquo; anterior</a>
+        <strong th:text="${mesPorExtenso}">outubro de 2026</strong>
+        <a th:href="@{/lancamentos(mes=${mesSeguinte})}">seguinte &rsaquo;</a>
+    </nav>
+
+    <p th:if="${aviso}" th:text="${aviso}" class="aviso" role="status">Lançamento registrado.</p>
+
+    <p th:if="${#lists.isEmpty(linhas)}">Nenhum lançamento neste mês.</p>
+
+    <ul class="lancamentos">
+        <li th:each="linha : ${linhas}">
+            <div class="principal">
+                <span th:text="${linha.descricao}">Mercado</span>
+                <strong th:classappend="${linha.receita} ? 'receita'"
+                        th:text="(${linha.receita} ? '+ R$ ' : '- R$ ') + ${linha.valor}">- R$ 150,00</strong>
+            </div>
+            <div class="detalhes">
+                <span th:text="${linha.data}">10/10</span>
+                · <span th:text="${linha.categoria}">Alimentação</span>
+                · <span th:text="${linha.paraQuem}">Casa</span>
+                <span th:if="${linha.cartao}">· <span th:text="${linha.cartao}">Banco A</span></span>
+                <!--/* Parcelas de dívida não são editadas como lançamento avulso (RF12). */-->
+                <span th:if="${linha.editavel}">
+                    · <a th:href="@{/lancamentos/{id}/editar(id=${linha.id})}">Editar</a>
+                </span>
+            </div>
+        </li>
+    </ul>
+</main>
+</body>
+</html>

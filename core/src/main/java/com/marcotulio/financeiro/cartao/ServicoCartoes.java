@@ -3,6 +3,7 @@ package com.marcotulio.financeiro.cartao;
 import com.marcotulio.financeiro.cadastro.ServicoCategorias;
 import com.marcotulio.financeiro.cadastro.ServicoDestinatarios;
 import com.marcotulio.financeiro.cadastro.ServicoUsuarios;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,6 +48,14 @@ public class ServicoCartoes {
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Titular do cartão " + apelido + " não é usuário: " + loginTitular + "."));
         return cartoes.save(new Cartao(apelido, nome, titularId, regra)).paraConsulta();
+    }
+
+    /** Todos os cartões, ativos e inativos, em ordem de nome. Usado pela tela de lançamentos. */
+    @Transactional(readOnly = true)
+    public List<CartaoCadastrado> listarTodos() {
+        return cartoes.findAllByOrderByNome().stream()
+                .map(Cartao::paraConsulta)
+                .toList();
     }
 
     /**

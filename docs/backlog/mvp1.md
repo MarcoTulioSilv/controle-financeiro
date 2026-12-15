@@ -149,16 +149,16 @@ com Hibernate Envers (RNF06, além das colunas da convenção C7).
 - Referências: ERS RF06, RNF02; ADR-004.
 
 ## T09 — Tela de lançamentos
-- Status: [ ] a fazer
+- Status: [x] concluída
 - Tipo: feat · Branch: `feat/T09-tela-lancamentos`
 - Depende de: T06, T07, T08
 - Objetivo: lançar e editar pelo celular, na rede de casa.
 - Critérios de aceitação:
-  - [ ] Thymeleaf + HTMX, pensado primeiro para tela de celular. O HTMX é servido pela própria aplicação, em versão fixa (sem CDN).
-  - [ ] Formulário: tipo, valor (aceita `1.234,56`), descrição, categoria, para quem (sem valor pré-selecionado), data da compra, cartão (opcional), parcelas (opcional) e mês de referência manual (opcional).
-  - [ ] Lista do mês de referência, com edição; sem exclusão.
-  - [ ] Mensagens de validação em português.
-  - [ ] Testes da camada web (controle de acesso, CSRF e validação).
+  - [x] Thymeleaf + HTMX, pensado primeiro para tela de celular. O HTMX é servido pela própria aplicação, em versão fixa (sem CDN).
+  - [x] Formulário: tipo, valor (aceita `1.234,56`), descrição, categoria, para quem (sem valor pré-selecionado), data da compra, cartão (opcional), parcelas (opcional) e mês de referência manual (opcional).
+  - [x] Lista do mês de referência, com edição; sem exclusão.
+  - [x] Mensagens de validação em português.
+  - [x] Testes da camada web (controle de acesso, CSRF e validação).
 - Referências: ERS RF01, RF12, RF13, RNF09.
 
 ## T10 — Orçamento, meta e reserva (com visões para relatórios)
