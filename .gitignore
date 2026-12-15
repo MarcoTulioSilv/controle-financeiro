@@ -2,6 +2,8 @@
 .env
 *.pem
 *.key
+# Certificado HTTPS do core e sua chave privada, gerados pelo mkcert (ver README)
+certificados/
 
 # ===== Sessão do WhatsApp (dá controle total da conta do bot) =====
 gateway/auth/
