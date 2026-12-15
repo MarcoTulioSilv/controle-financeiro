@@ -202,16 +202,16 @@ com Hibernate Envers (RNF06, além das colunas da convenção C7).
 - Objetivo: resumo mensal, planejado × real e evolução da reserva no Power BI Desktop.
 
 ## T14 — Core em container, com HTTPS na rede local
-- Status: [ ] a fazer
+- Status: [x] concluída
 - Tipo: chore · Branch: `chore/T14-core-container`
 - Depende de: T09
 - Objetivo: rodar tudo com `docker compose up -d`, acessível pelo celular na rede de casa.
 - Critérios de aceitação:
-  - [ ] `core/Dockerfile` em múltiplos estágios, imagem final só com JRE do Java 25, rodando com usuário não-root.
-  - [ ] Serviço `core` no `docker-compose.yml`, iniciando só depois do MySQL saudável, com `restart: unless-stopped`.
-  - [ ] Porta publicada no IP da rede local definido por variável do `.env` (nunca `0.0.0.0`).
-  - [ ] HTTPS com certificado local (`mkcert`), cujos arquivos ficam fora do Git e entram por volume; instruções no README, inclusive para instalar a autoridade certificadora nos celulares.
-  - [ ] Pipeline: build da imagem e varredura com Trivy; Dependabot para o ecossistema Docker.
+  - [x] `core/Dockerfile` em múltiplos estágios, imagem final só com JRE do Java 25, rodando com usuário não-root.
+  - [x] Serviço `core` no `docker-compose.yml`, iniciando só depois do MySQL saudável, com `restart: unless-stopped`.
+  - [x] Porta publicada no IP da rede local definido por variável do `.env` (nunca `0.0.0.0`).
+  - [x] HTTPS com certificado local (`mkcert`), cujos arquivos ficam fora do Git e entram por volume; instruções no README, inclusive para instalar a autoridade certificadora nos celulares.
+  - [x] Pipeline: build da imagem e varredura com Trivy; Dependabot para o ecossistema Docker.
 - Referências: ERS RNF01, RNF03, RNF09; ADR-003.
 
 ## T15 — Endurecimento do pipeline
