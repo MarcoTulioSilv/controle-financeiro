@@ -65,6 +65,26 @@ jobs:
       # O verify roda os testes, a cobertura (JaCoCo, mínimo de 90%) e o SpotBugs + FindSecBugs.
       - run: ./mvnw --batch-mode verify
 
+  imagem-core:
+    name: Imagem do core (build + Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build da imagem
+        run: docker build --tag financeiro-core:ci core
+      # O Trivy procura vulnerabilidades conhecidas (CVEs) nos pacotes do sistema da imagem e
+      # nas bibliotecas Java dentro do .jar. Reprova o job se houver alguma ALTA ou CRÍTICA que
+      # já tenha correção publicada (--ignore-unfixed): as sem correção não teriam o que fazer.
+      # Roda pela imagem oficial, fixada pelo digest (sha256), lendo a imagem recém-construída
+      # pelo socket do Docker do próprio runner.
+      - name: Varredura com Trivy
+        run: >-
+          docker run --rm
+          --volume /var/run/docker.sock:/var/run/docker.sock:ro
+          aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+          image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --no-progress
+          financeiro-core:ci
+
   gateway:
     name: gateway (TypeScript)
     runs-on: ubuntu-latest

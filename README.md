@@ -97,3 +97,89 @@ Além dos testes, o `verify` reprova o build se:
   com a justificativa.
 
 No pipeline, o Semgrep analisa o repositório inteiro (Java, TypeScript, workflows e Compose).
+
+## Rodando tudo no Docker (acesso pelo celular, com HTTPS)
+
+Com `docker compose up -d`, o banco e o `core` sobem juntos: o `core` espera o MySQL ficar
+saudável, aplica as migrações e atende em **HTTPS**, na porta 8443, **só no IP do notebook na
+rede de casa** (nunca em `0.0.0.0`, ADR-003). O roteador não redireciona porta nenhuma para o
+notebook: de fora de casa o sistema é inalcançável.
+
+### 1. Descubra e fixe o IP do notebook
+
+```powershell
+ipconfig   # anote o "Endereço IPv4" do adaptador Wi-Fi, ex.: 192.168.0.10
+```
+
+Reserve esse IP para o notebook no roteador (reserva DHCP). Se o IP mudar, o Compose publica
+no IP antigo, que deixa de existir, e o certificado deixa de valer: será preciso trocar o
+`.env` e gerar o certificado de novo.
+
+Acrescente ao `.env` (o Compose para com erro se ela faltar, em vez de abrir a porta em todas
+as interfaces):
+
+| Variável | Para que serve | Exemplo |
+|---|---|---|
+| `CORE_IP_REDE_LOCAL` | IP do notebook na rede de casa, onde a interface web é publicada | `192.168.0.10` |
+
+As demais configurações do `core` em container (HTTPS, porta, cookie só em HTTPS, host do
+banco) ficam no próprio `docker-compose.yml`, porque não são segredos nem mudam de uma casa
+para outra.
+
+### 2. Gere o certificado com o mkcert
+
+O HTTPS precisa de um certificado que o navegador confie. Um certificado "de verdade" exige
+um domínio público; na rede de casa, o [mkcert](https://github.com/FiloSottile/mkcert) cria
+uma **autoridade certificadora (CA) local**, instalada só nos seus aparelhos, e com ela assina
+o certificado do notebook.
+
+```powershell
+winget install FiloSottile.mkcert   # ou: choco install mkcert
+mkcert -install                      # cria a CA local e a instala no Windows
+mkdir certificados
+mkcert -cert-file certificados/core.pem -key-file certificados/core-chave.pem 192.168.0.10 localhost 127.0.0.1
+```
+
+Troque `192.168.0.10` pelo IP do passo 1. Os nomes `core.pem` e `core-chave.pem` são os que o
+`docker-compose.yml` espera. A pasta `certificados/` está no `.gitignore` e entra no container
+por volume, somente leitura: **nunca** vai para o Git nem para a imagem.
+
+> **Cuidado:** a pasta mostrada por `mkcert -CAROOT` contém `rootCA-key.pem`, a chave da sua
+> CA. Quem a tiver consegue criar certificados em que os seus aparelhos confiam para
+> **qualquer** site. Ela nunca sai do notebook; nos celulares vai só o `rootCA.pem`.
+
+### 3. Instale a CA nos celulares
+
+Sem isto o celular mostra "conexão não é particular". Copie para o celular **apenas** o
+arquivo `rootCA.pem` da pasta indicada por `mkcert -CAROOT` (por cabo USB, por exemplo).
+
+- **Android:** Configurações → Segurança e privacidade → Mais configurações de segurança →
+  Criptografia e credenciais → Instalar um certificado → **Certificado CA** → escolha o
+  `rootCA.pem`. (Os nomes dos menus variam um pouco entre fabricantes; procure por
+  "certificado CA" nas configurações.)
+- **iPhone:** abra o `rootCA.pem` (por exemplo, enviando-o pelo AirDrop) e instale o perfil em
+  Ajustes → Geral → VPN e Gerenciamento de Dispositivo. Depois **ative a confiança** em
+  Ajustes → Geral → Sobre → Ajustes de Confiança de Certificados → ligue a chave do "mkcert".
+
+### 4. Suba tudo
+
+```powershell
+docker compose up -d --build
+docker compose logs -f core
+```
+
+Acesse `https://192.168.0.10:8443` (com o seu IP) no celular ou no notebook. Na primeira vez,
+o Windows pode perguntar se o Docker pode receber conexões: permita **só em redes privadas**.
+
+Os dados iniciais reais (`config/dados-iniciais.yml`) também entram por volume somente
+leitura: a pasta `config/` do notebook aparece em `/app/config` no container. A imagem
+nunca contém dados pessoais nem certificados.
+
+Depois de mudar o código do `core`, rode de novo `docker compose up -d --build` para
+reconstruir a imagem.
+
+### No pipeline
+
+O job "Imagem do core" constrói a imagem e a varre com o **Trivy**, que reprova o PR se
+houver vulnerabilidade alta ou crítica com correção disponível. O Dependabot propõe as
+atualizações das imagens base (`core/Dockerfile`) e das imagens do `docker-compose.yml`.

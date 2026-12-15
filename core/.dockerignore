@@ -1,0 +1,22 @@
+# O que NÃO vai para o contexto do build da imagem (docker build core/).
+# Menos arquivos = build mais rápido e nenhum risco de copiar algo sensível para a imagem.
+
+# Resultado de builds locais: a imagem compila do zero, no estágio "compilacao".
+target/
+
+# Wrapper do Windows: a imagem é Linux e usa o mvnw.
+mvnw.cmd
+
+# IDEs e sistema operacional
+.idea/
+*.iml
+.vscode/
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Segredos nunca entram na imagem, nem por engano.
+.env
+.env.*
+*.pem
+*.key
