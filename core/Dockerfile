@@ -28,12 +28,14 @@ RUN ./mvnw --batch-mode package -DskipTests
 # ---------- Estágio 2: imagem final ----------
 FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:22979b66470fe2b26bfe2716793388ddcc131cc6965772f1d0383c8154138fdd
 
-# Correção da glibc (CVE-2026-136270, corrigida em 2.39-0ubuntu8.13) que o Ubuntu já publicou e a
-# imagem base acima ainda não traz. Só esses pacotes são atualizados, sem versão fixa porque o
-# repositório do Ubuntu mantém apenas a mais recente. Remover esta etapa quando o Dependabot
-# trouxer um digest da imagem base com a glibc corrigida (confira com o Trivy).
+# Correções que o Ubuntu já publicou e a imagem base acima ainda não traz:
+# - glibc (libc6, libc-bin, locales): CVE-2026-136270, corrigida em 2.39-0ubuntu8.13;
+# - shadow-utils (login, passwd): CVE-2026-150246, corrigida em 1:4.13+dfsg1-4ubuntu3.4.
+# Só esses pacotes são atualizados, sem versão fixa porque o repositório do Ubuntu mantém apenas a
+# mais recente. Remover cada um quando o Dependabot trouxer um digest da imagem base que já o
+# corrija (confira com o Trivy).
 RUN apt-get update \
-    && apt-get install --yes --no-install-recommends --only-upgrade libc6 libc-bin locales \
+    && apt-get install --yes --no-install-recommends --only-upgrade libc6 libc-bin locales login passwd \
     && rm -rf /var/lib/apt/lists/*
 
 # Usuário sem privilégios: se alguém explorar uma falha da aplicação, não vira root no container.
