@@ -17,6 +17,22 @@ updates:
     cooldown:
       default-days: 7
 
+  # Imagens base do core/Dockerfile (etiqueta e digest são atualizados juntos).
+  - package-ecosystem: docker
+    directory: /core
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+
+  # Imagens usadas direto no docker-compose.yml (ex.: mysql).
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

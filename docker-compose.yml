@@ -24,5 +24,42 @@ services:
       retries: 10
       start_period: 30s
 
+  core:
+    build: ./core
+    restart: unless-stopped
+    # Só começa depois que o healthcheck do MySQL passar: antes disso o Flyway não conseguiria
+    # aplicar as migrações e a aplicação cairia ao subir.
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      # Banco: as mesmas variáveis do serviço mysql. "mysql" é o nome do serviço na rede
+      # interna do Compose, onde a porta é a 3306 (a 3307 é só a publicada no notebook).
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?defina MYSQL_PASSWORD no .env}
+      # HTTPS (RNF03). O Spring Boot lê variáveis de ambiente como propriedades ("relaxed
+      # binding"): SERVER_SSL_CERTIFICATE vira server.ssl.certificate. Sem os traços:
+      # SERVER_SSL_CERTIFICATEPRIVATEKEY vira server.ssl.certificate-private-key.
+      SERVER_PORT: "8443"
+      SERVER_SSL_ENABLED: "true"
+      SERVER_SSL_CERTIFICATE: file:/certificados/core.pem
+      SERVER_SSL_CERTIFICATEPRIVATEKEY: file:/certificados/core-chave.pem
+      # Com HTTPS, o cookie de sessão só viaja em conexão criptografada.
+      SERVER_SERVLET_SESSION_COOKIE_SECURE: "true"
+    ports:
+      # Só no IP do notebook na rede de casa, nunca em 0.0.0.0 (ADR-003). Sem o IP no .env, o
+      # Compose para com erro em vez de publicar em todas as interfaces.
+      - "${CORE_IP_REDE_LOCAL:?defina CORE_IP_REDE_LOCAL no .env}:8443:8443"
+    volumes:
+      # Arquivos que ficam fora do Git e entram somente leitura (:ro), sem ir para a imagem:
+      # - o certificado do mkcert e a sua chave privada (pasta certificados/, ver README);
+      # - os dados iniciais reais (config/dados-iniciais.yml). Monta-se a pasta, e não o
+      #   arquivo: se o arquivo não existir, o Docker criaria uma pasta vazia no lugar dele.
+      - ./certificados:/certificados:ro
+      - ./config:/app/config:ro
+
 volumes:
   mysql_dados:
