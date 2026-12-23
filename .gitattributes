@@ -13,3 +13,8 @@ mvnw  text eol=lf
 *.jar  binary
 *.png  binary
 *.xlsx binary
+
+# O Dependabot regrava o mvnw.cmd com CRLF ao atualizar o Maven Wrapper, sem respeitar a regra
+# acima. Sem conversão (-text), o Git guarda os bytes como vêm (CRLF, que o Windows precisa) e o
+# arquivo não aparece mais como modificado depois de cada bump.
+core/mvnw.cmd -text
