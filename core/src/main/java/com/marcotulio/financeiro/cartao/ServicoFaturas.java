@@ -55,6 +55,12 @@ public class ServicoFaturas {
         return buscarOuCriar(cartaoId, calculadora.calcularPeloMes(cartao.regra(), mesReferencia));
     }
 
+    /** A fatura gravada com o {@code faturaId}, se existir. */
+    @Transactional(readOnly = true)
+    public Optional<FaturaRegistrada> buscarPorId(long faturaId) {
+        return faturas.findById(faturaId).map(Fatura::paraConsulta);
+    }
+
     private Cartao buscarCartao(long cartaoId) {
         return cartoes.findById(cartaoId)
                 .orElseThrow(() -> new IllegalArgumentException("Cartão não encontrado: " + cartaoId));

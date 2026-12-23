@@ -22,8 +22,7 @@ interface RepositorioDeLancamentos extends Repository<Lancamento, Long> {
 
     /**
      * Os lançamentos do mês de referência {@code mes} (o dia 1 do mês), em ordem de data da
-     * compra. SQL nativo pelo mesmo motivo da soma abaixo: os excluídos logicamente
-     * ({@code excluido_em}, que a entidade não mapeia) ficam de fora.
+     * compra, sem os excluídos logicamente ({@code excluido_em} preenchido).
      */
     @Query(value = """
             SELECT *
@@ -38,8 +37,7 @@ interface RepositorioDeLancamentos extends Repository<Lancamento, Long> {
      * A soma das parcelas da dívida com mês de referência posterior a {@code mes} (o dia 1 de um
      * mês de referência). É o saldo devedor ({@code docs/design/maquinas-estado.md}, seção 2).
      *
-     * <p>SQL nativo porque a entidade não mapeia {@code excluido_em} (sem uso no MVP 1), e as
-     * parcelas excluídas logicamente pelo adiantamento (T16) não podem entrar no saldo.
+     * <p>As parcelas excluídas logicamente por um adiantamento (RF12) não entram no saldo.
      */
     @Query(value = """
             SELECT COALESCE(SUM(valor), 0)
@@ -49,4 +47,19 @@ interface RepositorioDeLancamentos extends Repository<Lancamento, Long> {
                AND excluido_em IS NULL
             """, nativeQuery = true)
     BigDecimal somarParcelasPosterioresA(long dividaId, LocalDate mes);
+
+    /**
+     * As parcelas que entram no saldo devedor acima, em ordem de número, travadas com
+     * {@code FOR UPDATE} até o fim da transação: são as que um adiantamento pode abater.
+     */
+    @Query(value = """
+            SELECT *
+              FROM lancamento
+             WHERE divida_id = :dividaId
+               AND mes_referencia > :mes
+               AND excluido_em IS NULL
+             ORDER BY numero_parcela
+               FOR UPDATE
+            """, nativeQuery = true)
+    List<Lancamento> travarParcelasPosterioresA(long dividaId, LocalDate mes);
 }
