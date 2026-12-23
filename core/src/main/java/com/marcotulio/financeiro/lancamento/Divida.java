@@ -21,9 +21,6 @@ import org.hibernate.type.SqlTypes;
  *
  * <p>Não há campo de saldo devedor: ele é calculado a partir das parcelas
  * ({@link ServicoDividas#saldoDevedor}), para que não existam duas fontes da mesma informação.
- *
- * <p>Fica de fora do mapeamento, porque só é usada depois do MVP 1: {@code data_quitacao}
- * (a quitação). O banco a grava nula.
  */
 @Entity
 @Table(name = "divida")
@@ -65,6 +62,10 @@ class Divida extends EntidadeAuditavel {
     @Column(nullable = false, length = 10)
     private StatusDivida status;
 
+    /** Preenchida só quando a dívida é quitada ({@code CHECK} {@code ck_divida_quitada_tem_data}). */
+    @Column(name = "data_quitacao")
+    private LocalDate dataQuitacao;
+
     protected Divida() {
         // exigido pelo JPA
     }
@@ -88,6 +89,34 @@ class Divida extends EntidadeAuditavel {
 
     long id() {
         return id;
+    }
+
+    String descricao() {
+        return descricao;
+    }
+
+    long destinatarioId() {
+        return destinatarioId;
+    }
+
+    boolean estaQuitada() {
+        return status == StatusDivida.QUITADA;
+    }
+
+    /**
+     * ATIVA → QUITADA ({@code maquinas-estado.md}, seção 2). Uma dívida já quitada não é quitada
+     * de novo: a transição não existe no diagrama.
+     */
+    void quitar(LocalDate data) {
+        if (estaQuitada()) {
+            throw new IllegalStateException("A dívida " + id + " já está quitada.");
+        }
+        this.status = StatusDivida.QUITADA;
+        this.dataQuitacao = data;
+    }
+
+    DividaAtiva paraLista() {
+        return new DividaAtiva(id, descricao, destinatarioId);
     }
 
     DividaRegistrada paraConsulta(List<LancamentoRegistrado> parcelas) {
