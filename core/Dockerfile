@@ -8,7 +8,7 @@
 # O Dependabot (ecossistema docker) propõe as atualizações de etiqueta e digest juntas.
 
 # ---------- Estágio 1: compilação ----------
-FROM eclipse-temurin:25.0.5.1_2-jdk-noble@sha256:e1a6ad3d4280bd8c0e501c240b51c85534caf2322a2ae9156fc64ed263f3892f AS compilacao
+FROM eclipse-temurin:26.0.2.1_1-jdk-noble@sha256:9c0e8eddecccc0d5679b317b0c90fa7103ad25cae33df1c00280675eb681c7f8 AS compilacao
 
 WORKDIR /fonte
 
@@ -26,7 +26,7 @@ COPY src/ src/
 RUN ./mvnw --batch-mode package -DskipTests
 
 # ---------- Estágio 2: imagem final ----------
-FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:22979b66470fe2b26bfe2716793388ddcc131cc6965772f1d0383c8154138fdd
+FROM eclipse-temurin:26.0.2.1_1-jre-noble@sha256:adfd44c114916dc79fa9a24087fbac34252096edb9892d1c2d9d82db3f8947b3
 
 # Correções que o Ubuntu já publicou e a imagem base acima ainda não traz:
 # - glibc (libc6, libc-bin, locales): CVE-2026-136270, corrigida em 2.39-0ubuntu8.13;
