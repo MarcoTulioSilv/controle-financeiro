@@ -184,15 +184,15 @@ com Hibernate Envers (RNF06, além das colunas da convenção C7).
 - Referências: ADR-003, ADR-007.
 
 ## T12 — Importação da planilha
-- Status: [ ] a fazer
+- Status: [x] concluída
 - Tipo: feat · Branch: `feat/T12-importacao-planilha`
 - Depende de: T07, T09, T10
 - Objetivo: trazer o histórico da planilha (RF11).
 - Critérios de aceitação:
-  - [ ] Envio do `.xlsx` pela interface web; o arquivo é lido em memória e **nunca** é gravado no disco nem no repositório.
-  - [ ] Prévia antes de gravar, com: mapeamento das categorias antigas (para ativas, inativas ou renomeadas), escolha do "para quem" com atribuição em lote, sinalização de parcelas descritas em texto e de datas fora do intervalo esperado.
-  - [ ] Lançamentos importados com origem `IMPORTACAO`; o saldo inicial vira um `ajuste_reserva`.
-  - [ ] Testes com uma planilha **sintética** gerada no próprio teste (Apache POI), com a mesma estrutura de abas e colunas descrita no ERS, Apêndice C. Os agentes nunca leem a planilha real.
+  - [x] Envio do `.xlsx` pela interface web; o arquivo é lido em memória e **nunca** é gravado no disco nem no repositório.
+  - [x] Prévia antes de gravar, com: mapeamento das categorias antigas (para ativas, inativas ou renomeadas), escolha do "para quem" com atribuição em lote, sinalização de parcelas descritas em texto e de datas fora do intervalo esperado.
+  - [x] Lançamentos importados com origem `IMPORTACAO`; o saldo inicial vira um `ajuste_reserva`.
+  - [x] Testes com uma planilha **sintética** gerada no próprio teste (Apache POI), com a mesma estrutura de abas e colunas descrita no ERS, Apêndice C. Os agentes nunca leem a planilha real.
 - Referências: ERS RF11, RF18, Apêndices A e C.
 
 ## T13 — Dashboard no Power BI (Marco)
