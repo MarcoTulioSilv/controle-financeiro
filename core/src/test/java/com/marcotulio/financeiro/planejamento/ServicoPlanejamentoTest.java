@@ -7,6 +7,7 @@ import com.marcotulio.financeiro.TesteDeIntegracao;
 import com.marcotulio.financeiro.cadastro.ServicoCategorias;
 import com.marcotulio.financeiro.cadastro.TipoCategoria;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,7 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Orçamento e meta de economia gravados pelo serviço público do planejamento (RF04). */
+/** Orçamento, meta de economia (RF04) e ajustes da reserva (RF18), pelo serviço público do planejamento. */
 @Transactional
 class ServicoPlanejamentoTest extends TesteDeIntegracao {
 
@@ -161,6 +162,71 @@ class ServicoPlanejamentoTest extends TesteDeIntegracao {
                 .hasMessage("Informe o percentual da meta de economia.");
     }
 
+    // ----- ajuste da reserva -----
+
+    @Test
+    void gravaOAjusteDaReservaComEscalaDois() {
+        // Act
+        servico.registrarAjusteDeReserva(LocalDate.of(2026, 9, 30), new BigDecimal("1500.5"), "Saldo inicial");
+
+        // Assert
+        assertThat(ajustes()).containsExactly("2026-09-30 1500.50 Saldo inicial");
+    }
+
+    @Test
+    void ajusteDaReservaPodeSerNegativo() {
+        // Act
+        servico.registrarAjusteDeReserva(LocalDate.of(2026, 9, 30), new BigDecimal("-200.00"), "Saldo inicial");
+
+        // Assert
+        assertThat(ajustes()).containsExactly("2026-09-30 -200.00 Saldo inicial");
+    }
+
+    @Test
+    void ajusteDaReservaRecusaZeroFracaoDeCentavoOuValorAusente() {
+        // Arrange
+        LocalDate data = LocalDate.of(2026, 9, 30);
+
+        // Act e Assert
+        assertThatThrownBy(() -> servico.registrarAjusteDeReserva(data, new BigDecimal("0.00"), "Saldo"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Um ajuste da reserva não pode ser zero.");
+        assertThatThrownBy(() -> servico.registrarAjusteDeReserva(data, new BigDecimal("10.005"), "Saldo"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("O ajuste da reserva aceita no máximo dois decimais (centavos).");
+        assertThatThrownBy(() -> servico.registrarAjusteDeReserva(data, null, "Saldo"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Informe o valor do ajuste da reserva.");
+    }
+
+    @Test
+    void ajusteDaReservaExigeDataEMotivo() {
+        // Act e Assert
+        assertThatThrownBy(() -> servico.registrarAjusteDeReserva(null, new BigDecimal("10.00"), "Saldo"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Informe a data do ajuste da reserva.");
+        assertThatThrownBy(() -> servico.registrarAjusteDeReserva(
+                        LocalDate.of(2026, 9, 30), new BigDecimal("10.00"), " "))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Informe o motivo do ajuste da reserva.");
+    }
+
+    @Test
+    void motivoDoAjusteAceitaNoMaximoDuzentosCaracteres() {
+        // Arrange
+        LocalDate data = LocalDate.of(2026, 9, 30);
+        BigDecimal valor = new BigDecimal("10.00");
+
+        // Act
+        servico.registrarAjusteDeReserva(data, valor, "a".repeat(200));
+
+        // Assert
+        assertThat(ajustes()).hasSize(1);
+        assertThatThrownBy(() -> servico.registrarAjusteDeReserva(data, valor, "a".repeat(201)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("O motivo do ajuste da reserva aceita no máximo 200 caracteres.");
+    }
+
     // ----- apoio -----
 
     private List<String> orcamentos() {
@@ -172,6 +238,12 @@ class ServicoPlanejamentoTest extends TesteDeIntegracao {
     private List<String> metas() {
         return jdbc.sql("SELECT vigente_desde, percentual FROM meta_economia ORDER BY vigente_desde")
                 .query((rs, n) -> rs.getString(1) + " " + rs.getString(2))
+                .list();
+    }
+
+    private List<String> ajustes() {
+        return jdbc.sql("SELECT data, valor, motivo FROM ajuste_reserva ORDER BY data")
+                .query((rs, n) -> rs.getString(1) + " " + rs.getString(2) + " " + rs.getString(3))
                 .list();
     }
 }

@@ -2,12 +2,14 @@ package com.marcotulio.financeiro.planejamento;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Porta de entrada pública do planejamento: orçamento por categoria e meta de economia (RF04).
+ * Porta de entrada pública do planejamento: orçamento por categoria e meta de economia (RF04) e
+ * ajustes da reserva (RF18).
  *
  * <p>Os cálculos de planejado × real e de economia não ficam aqui: estão nas visões SQL lidas
  * pelo Power BI (ADR-007).
@@ -17,12 +19,20 @@ public class ServicoPlanejamento {
 
     private static final BigDecimal CEM = new BigDecimal("100");
 
+    /** O tamanho da coluna {@code ajuste_reserva.motivo}. */
+    private static final int TAMANHO_MAXIMO_MOTIVO = 200;
+
     private final RepositorioDeOrcamentos orcamentos;
     private final RepositorioDeMetasDeEconomia metas;
+    private final RepositorioDeAjustesDaReserva ajustes;
 
-    ServicoPlanejamento(RepositorioDeOrcamentos orcamentos, RepositorioDeMetasDeEconomia metas) {
+    ServicoPlanejamento(
+            RepositorioDeOrcamentos orcamentos,
+            RepositorioDeMetasDeEconomia metas,
+            RepositorioDeAjustesDaReserva ajustes) {
         this.orcamentos = orcamentos;
         this.metas = metas;
+        this.ajustes = ajustes;
     }
 
     /**
@@ -47,6 +57,29 @@ public class ServicoPlanejamento {
         if (!metas.existsByVigenteDesde(vigenteDesde)) {
             metas.save(new MetaEconomia(vigenteDesde, conferido));
         }
+    }
+
+    /**
+     * Registra um ajuste manual da reserva (RF18), que conta no mês da {@code data}. O primeiro
+     * ajuste é o saldo existente antes do uso do sistema, que pode vir da importação da planilha
+     * (RF11).
+     *
+     * @param valor positivo ou negativo, nunca zero, com no máximo dois decimais
+     * @throws IllegalArgumentException com a mensagem para o usuário, se algum dado for inválido
+     */
+    @Transactional
+    public void registrarAjusteDeReserva(LocalDate data, BigDecimal valor, String motivo) {
+        exigir(data != null, "Informe a data do ajuste da reserva.");
+        exigir(valor != null, "Informe o valor do ajuste da reserva.");
+        exigir(valor.signum() != 0, "Um ajuste da reserva não pode ser zero.");
+        exigir(valor.stripTrailingZeros().scale() <= 2,
+                "O ajuste da reserva aceita no máximo dois decimais (centavos).");
+        // Nulo vira vazio antes do strip: o SpotBugs não enxerga a conferência feita dentro do exigir.
+        String motivoSemEspacos = motivo == null ? "" : motivo.strip();
+        exigir(!motivoSemEspacos.isEmpty(), "Informe o motivo do ajuste da reserva.");
+        exigir(motivoSemEspacos.codePointCount(0, motivoSemEspacos.length()) <= TAMANHO_MAXIMO_MOTIVO,
+                "O motivo do ajuste da reserva aceita no máximo " + TAMANHO_MAXIMO_MOTIVO + " caracteres.");
+        ajustes.save(new AjusteReserva(data, valor.setScale(2, RoundingMode.UNNECESSARY), motivoSemEspacos));
     }
 
     /**
