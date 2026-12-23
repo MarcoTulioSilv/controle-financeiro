@@ -109,7 +109,8 @@ record PreviaDaImportacao(
     record LancamentoAImportar(String origem, DadosDoLancamento dados) {
     }
 
-    boolean podeImportar() {
+    /** Público para a página (Thymeleaf) poder chamá-lo, como os métodos de acesso de um record. */
+    public boolean podeImportar() {
         return pendencias.isEmpty();
     }
 

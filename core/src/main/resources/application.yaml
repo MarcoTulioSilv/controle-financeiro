@@ -9,6 +9,17 @@ spring:
     username: ${MYSQL_USER}
     password: ${MYSQL_PASSWORD}
 
+  # Envio dos arquivos da planilha na importação (RF11). Cada mês é um arquivo pequeno; os
+  # limites só barram envios absurdos.
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 40MB
+      # Uma parte enviada maior que este limite seria gravada pelo servidor num arquivo
+      # temporário. Igual ao tamanho máximo, a planilha fica sempre em memória: ela nunca é
+      # gravada no disco.
+      file-size-threshold: 5MB
+
   jpa:
     # O schema vem SÓ do Flyway; o Hibernate apenas confere se o mapeamento combina com o banco.
     hibernate:

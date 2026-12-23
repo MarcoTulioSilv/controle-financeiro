@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: cabecalho('Prévia da importação')}"></head>
+<body>
+<nav th:replace="~{fragmentos :: menu}"></nav>
+<main>
+    <h1>Prévia da importação</h1>
+
+    <p th:if="${erro}" th:text="${erro}" class="erros" role="alert">Erro ao gravar</p>
+
+    <div th:if="${!previa.podeImportar()}" class="erros" role="alert">
+        <p th:each="pendencia : ${previa.pendencias()}" th:text="${pendencia}">Escolha a categoria...</p>
+    </div>
+    <p th:if="${previa.podeImportar()}" class="aviso" role="status">
+        Nenhuma pendência: <span th:text="${#lists.size(previa.lancamentos())}">10</span> lançamentos prontos
+        para importar.
+    </p>
+
+    <!--/*
+        Um formulário só para a prévia inteira. Os nomes dos campos levam a posição do arquivo, da
+        categoria ou da linha (mes-0, categoria-3, paraQuemDaLinha-57). Os dois botões enviam os
+        mesmos campos: "Atualizar prévia" só confere; "Importar" grava, se não houver pendências.
+    */-->
+    <form th:action="@{/importacao/previa}" method="post">
+
+        <h2>Saldo inicial</h2>
+        <p th:if="${saldoInicial}">
+            O saldo inicial do mês mais antigo, R$ <strong th:text="${saldoInicial}">1.500,00</strong>, vira um
+            ajuste da reserva em <span th:text="${dataDoAjuste}">30/09/2026</span>.
+        </p>
+        <p th:unless="${saldoInicial}">Nenhum saldo inicial a importar.</p>
+
+        <h2>Arquivos</h2>
+        <p class="dica">
+            O mês de cada arquivo é o mês de referência dos lançamentos dele.
+        </p>
+        <th:block th:each="arquivo : ${previa.arquivos()}">
+            <label th:for="|mes-${arquivo.indice()}|" th:text="${arquivo.nome()}">outubro.xlsx</label>
+            <input type="month" th:id="|mes-${arquivo.indice()}|" th:name="|mes-${arquivo.indice()}|"
+                   th:value="${arquivo.mes()}">
+        </th:block>
+
+        <h2>Categorias da planilha</h2>
+        <p class="dica">
+            Escolha a categoria do sistema (ativa, inativa ou com o novo nome) e, para as linhas sem
+            pessoa no nome da categoria, para quem elas são.
+        </p>
+        <fieldset th:each="grupo : ${previa.grupos()}">
+            <legend>
+                <span th:text="${grupo.categoriaNaPlanilha()}">Alimentação</span>
+                (<span th:text="${grupo.tipo().name() == 'RECEITA'} ? 'receita' : 'despesa'">despesa</span>,
+                <span th:text="${grupo.quantidadeDeLinhas()}">12</span> linhas)
+            </legend>
+            <label th:for="|categoria-${grupo.indice()}|">Categoria do sistema</label>
+            <select th:id="|categoria-${grupo.indice()}|" th:name="|categoria-${grupo.indice()}|">
+                <option value="">Escolha a categoria</option>
+                <option th:each="categoria : ${grupo.tipo().name() == 'RECEITA'} ? ${categoriasDeReceita} : ${categoriasDeDespesa}"
+                        th:value="${categoria.id()}"
+                        th:selected="${grupo.categoriaEscolhida() == categoria.id()}"
+                        th:text="${categoria.ativa()} ? ${categoria.nome()} : ${categoria.nome()} + ' (inativa)'">Alimentação</option>
+            </select>
+            <label th:for="|paraQuemDoGrupo-${grupo.indice()}|">Para quem (em lote)</label>
+            <select th:id="|paraQuemDoGrupo-${grupo.indice()}|" th:name="|paraQuemDoGrupo-${grupo.indice()}|">
+                <option value="">Escolha linha a linha</option>
+                <option th:each="destinatario : ${destinatarios}" th:value="${destinatario.id()}"
+                        th:selected="${grupo.paraQuemEscolhido() == destinatario.id()}"
+                        th:text="${destinatario.nome()}">Casa</option>
+            </select>
+        </fieldset>
+
+        <h2>Linhas</h2>
+        <th:block th:each="arquivo : ${previa.arquivos()}">
+            <h3 th:text="${arquivo.nome()}">outubro.xlsx</h3>
+            <p th:if="${#lists.isEmpty(arquivo.linhas())}">Nenhuma linha neste arquivo.</p>
+            <ul class="lancamentos">
+                <li th:each="linha : ${arquivo.linhas()}">
+                    <div class="principal">
+                        <span th:text="${linha.descricao()}">Mercado</span>
+                        <strong th:classappend="${linha.tipo().name() == 'RECEITA'} ? 'receita'"
+                                th:text="${linha.valor()}">150,00</strong>
+                    </div>
+                    <div class="detalhes">
+                        Linha <span th:text="${linha.numeroDaLinha()}">5</span>
+                        · <span th:text="${linha.data()}">03/10/2026</span>
+                        · <span th:text="${linha.categoriaNaPlanilha()}">Alimentação</span>
+                    </div>
+                    <label th:for="|paraQuemDaLinha-${linha.indice()}|">Para quem</label>
+                    <select th:id="|paraQuemDaLinha-${linha.indice()}|" th:name="|paraQuemDaLinha-${linha.indice()}|">
+                        <option value="">Conforme a categoria (em lote)</option>
+                        <option th:each="destinatario : ${destinatarios}" th:value="${destinatario.id()}"
+                                th:selected="${linha.paraQuemEscolhido() == destinatario.id()}"
+                                th:text="${destinatario.nome()}">Casa</option>
+                    </select>
+                    <p th:each="aviso : ${linha.avisos()}" th:text="${aviso}" class="dica">Parece uma parcela</p>
+                    <p th:each="impedimento : ${linha.impedimentos()}" th:text="${impedimento}" class="erros">
+                        Escolha para quem.</p>
+                </li>
+            </ul>
+        </th:block>
+
+        <button type="submit" name="acao" value="atualizar">Atualizar prévia</button>
+        <button type="submit" name="acao" value="importar">Importar</button>
+    </form>
+
+    <p><a th:href="@{/importacao}">Enviar outros arquivos</a></p>
+</main>
+</body>
+</html>

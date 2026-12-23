@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: cabecalho('Importar planilha')}"></head>
+<!--/*
+    Sem hx-boost nesta página: o envio de arquivos fica com o navegador, do jeito mais simples.
+*/-->
+<body>
+<nav th:replace="~{fragmentos :: menu}"></nav>
+<main>
+    <h1>Importar planilha</h1>
+
+    <p th:if="${erro}" th:text="${erro}" class="erros" role="alert">Mensagem de erro</p>
+
+    <!--/*
+        enctype="multipart/form-data": o formulário envia o conteúdo dos arquivos, e não só os nomes.
+        th:action faz o Thymeleaf incluir o token CSRF num campo oculto.
+    */-->
+    <form th:action="@{/importacao}" method="post" enctype="multipart/form-data">
+        <label for="arquivos">Arquivos da planilha (.xlsx)</label>
+        <input type="file" id="arquivos" name="arquivos" multiple required
+               accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+        <p class="dica">
+            Um arquivo por mês, com as abas Resumo e Transações. Escolha vários de uma vez para
+            importar o histórico inteiro. Os arquivos são lidos em memória e não ficam guardados.
+        </p>
+        <p class="dica">Nada é gravado agora: antes vem uma prévia, para conferir e completar.</p>
+
+        <button type="submit">Ver prévia</button>
+    </form>
+</main>
+</body>
+</html>
