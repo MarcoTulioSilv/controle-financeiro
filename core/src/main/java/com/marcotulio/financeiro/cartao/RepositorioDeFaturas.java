@@ -13,6 +13,8 @@ interface RepositorioDeFaturas extends Repository<Fatura, Long> {
     /** {@code saveAndFlush}: o INSERT vai ao banco na hora, e um UNIQUE violado falha aqui. */
     Fatura saveAndFlush(Fatura fatura);
 
+    Optional<Fatura> findById(Long id);
+
     Optional<Fatura> findByCartaoIdAndMesReferencia(Long cartaoId, YearMonth mesReferencia);
 
     /**

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: cabecalho('Adiantamento de dívida')}"></head>
+<!--/* hx-boost: ver o comentário em lancamentos/lista.html. */-->
+<body hx-boost:inherited="true">
+<nav th:replace="~{fragmentos :: menu}"></nav>
+<main>
+    <h1>Adiantamento de dívida</h1>
+
+    <p th:if="${#lists.isEmpty(dividas)}">Nenhuma dívida ativa.</p>
+
+    <!--/*
+        th:action faz o Thymeleaf incluir o token CSRF num campo oculto; th:object + th:field
+        ligam cada campo a uma propriedade do FormularioAdiantamento.
+    */-->
+    <form th:unless="${#lists.isEmpty(dividas)}" th:action="@{/adiantamentos}" th:object="${formulario}"
+          method="post">
+
+        <div th:if="${#fields.hasAnyErrors()}" class="erros" role="alert">
+            <p th:each="erro : ${#fields.allErrors()}" th:text="${erro}">Mensagem de erro</p>
+        </div>
+
+        <label for="dividaId">Dívida</label>
+        <select th:field="*{dividaId}" required>
+            <option value="">Escolha a dívida</option>
+            <option th:each="divida : ${dividas}" th:value="${divida.id}" th:text="${divida.rotulo}">moto · Ana</option>
+        </select>
+
+        <label for="valorPago">Valor pago (R$)</label>
+        <!--/* Texto, e não número: o valor é digitado no formato brasileiro, 1.234,56. */-->
+        <input type="text" th:field="*{valorPago}" inputmode="decimal" placeholder="450,00"
+               autocomplete="off" required>
+        <p class="dica">O que saiu do bolso: vira um lançamento na categoria Dívidas.</p>
+
+        <label for="valorAbatido">Valor abatido (R$)</label>
+        <input type="text" th:field="*{valorAbatido}" inputmode="decimal" placeholder="500,00"
+               autocomplete="off" required>
+        <p class="dica">
+            O que sai do saldo devedor, a partir da última parcela. Para quitar a dívida, informe o
+            saldo devedor inteiro.
+        </p>
+
+        <label for="dataPagamento">Data do pagamento</label>
+        <input type="date" th:field="*{dataPagamento}" required>
+
+        <label for="cartaoId">Cartão</label>
+        <select th:field="*{cartaoId}">
+            <option value="">Sem cartão</option>
+            <option th:each="cartao : ${cartoes}" th:value="${cartao.id}" th:text="${cartao.nome}">Banco A</option>
+        </select>
+
+        <button type="submit">Registrar adiantamento</button>
+    </form>
+
+    <p><a th:href="@{/lancamentos}">Voltar aos lançamentos</a></p>
+</main>
+</body>
+</html>

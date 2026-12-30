@@ -10,6 +10,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -24,9 +25,8 @@ import org.hibernate.type.SqlTypes;
  * gravar um lançamento que pulou as {@link RegrasDoLancamento}.
  *
  * <p>Colunas da tabela que ficam de fora do mapeamento, porque só são usadas depois do MVP 1:
- * {@code mensagem_original} (bot), {@code revisar} (revisão de fatura, RF15) e
- * {@code excluido_em} (exclusão lógica com validação cruzada, RF10). O banco grava os valores
- * padrão delas.
+ * {@code mensagem_original} (bot) e {@code revisar} (revisão de fatura, RF15). O banco grava os
+ * valores padrão delas.
  */
 @Entity
 @Table(name = "lancamento")
@@ -80,6 +80,13 @@ class Lancamento extends EntidadeAuditavel {
     @Column(name = "numero_parcela", updatable = false)
     private Integer numeroParcela;
 
+    /**
+     * {@code null} enquanto o lançamento vale; preenchido na exclusão lógica (ADR-006). No MVP 1
+     * só uma parcela abatida por adiantamento é excluída (RF12).
+     */
+    @Column(name = "excluido_em")
+    private Instant excluidoEm;
+
     protected Lancamento() {
         // exigido pelo JPA
     }
@@ -106,6 +113,32 @@ class Lancamento extends EntidadeAuditavel {
 
     Long dividaId() {
         return dividaId;
+    }
+
+    long id() {
+        return id;
+    }
+
+    String descricao() {
+        return descricao;
+    }
+
+    Long faturaId() {
+        return faturaId;
+    }
+
+    ParcelaAbativel paraAbatimento() {
+        return new ParcelaAbativel(id, valor);
+    }
+
+    /** A parcela saiu inteira num adiantamento: exclusão lógica, sem apagar a linha (ADR-006). */
+    void excluirPorAbatimento(Instant agora) {
+        this.excluidoEm = agora;
+    }
+
+    /** O adiantamento abateu parte da parcela; o novo valor vem das {@link RegrasDoAdiantamento}. */
+    void reduzirValorPara(BigDecimal novoValor) {
+        this.valor = novoValor;
     }
 
     /** A edição troca todos os dados informados, já conferidos de novo. */

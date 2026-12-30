@@ -18,7 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>Registrar uma dívida grava a dívida e todas as parcelas numa única transação: ou tudo é
  * gravado, ou nada. Cada parcela é um lançamento comum, conferido pelas
- * {@link RegrasDoLancamento} como qualquer outro. No MVP 1 a dívida só existe {@code ATIVA}.
+ * {@link RegrasDoLancamento} como qualquer outro. O adiantamento e a quitação antecipada ficam no
+ * {@link ServicoAdiantamentos}.
  */
 @Service
 public class ServicoDividas {
@@ -113,6 +114,14 @@ public class ServicoDividas {
             throw new IllegalArgumentException("Dívida não encontrada: " + dividaId + ".");
         }
         return lancamentos.somarParcelasPosterioresA(dividaId, mes.atDay(1));
+    }
+
+    /** As dívidas ativas, em ordem de descrição: as que podem receber um adiantamento. */
+    @Transactional(readOnly = true)
+    public List<DividaAtiva> listarAtivas() {
+        return dividas.findByStatusOrderByDescricaoAscIdAsc(StatusDivida.ATIVA).stream()
+                .map(Divida::paraLista)
+                .toList();
     }
 
     private CategoriaCadastrada categoriaDasParcelas() {
