@@ -82,6 +82,12 @@ public class ServicoPlanejamento {
         ajustes.save(new AjusteReserva(data, valor.setScale(2, RoundingMode.UNNECESSARY), motivoSemEspacos));
     }
 
+    /** Há um ajuste da reserva cujo motivo começa com {@code inicio}? */
+    @Transactional(readOnly = true)
+    public boolean existeAjusteDeReservaComMotivoIniciadoPor(String inicio) {
+        return ajustes.existsByMotivoStartingWith(inicio);
+    }
+
     /**
      * Escala 2 (ADR-005). Zero é aceito: deixa de planejar a categoria. Uma fração de centavo é
      * recusada, e não arredondada em silêncio ({@code RoundingMode.UNNECESSARY}).

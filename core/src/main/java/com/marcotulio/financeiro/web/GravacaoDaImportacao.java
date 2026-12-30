@@ -3,6 +3,9 @@ package com.marcotulio.financeiro.web;
 import com.marcotulio.financeiro.lancamento.OrigemLancamento;
 import com.marcotulio.financeiro.lancamento.ServicoLancamentos;
 import com.marcotulio.financeiro.planejamento.ServicoPlanejamento;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -12,6 +15,10 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>Tudo numa transação só: se uma linha for recusada, nada é gravado, nem o saldo inicial. Assim
  * a importação nunca fica pela metade, e o usuário pode corrigir a planilha e enviar de novo.
+ *
+ * <p>A prévia já recusa um mês importado antes, mas outra importação pode ter sido gravada depois
+ * de ela ser montada (em outra aba, por exemplo). Por isso a conferência é repetida aqui, dentro
+ * da transação, logo antes de gravar.
  */
 @Service
 class GravacaoDaImportacao {
@@ -34,8 +41,16 @@ class GravacaoDaImportacao {
         if (!previa.podeImportar()) {
             throw new IllegalArgumentException("Resolva as pendências da prévia antes de importar.");
         }
+        Set<YearMonth> jaImportados = lancamentos.mesesComLancamentosImportados();
+        for (PreviaDaImportacao.Arquivo arquivo : previa.arquivos()) {
+            if (jaImportados.contains(arquivo.mes())) {
+                throw new IllegalArgumentException("O mês " + arquivo.mes().format(DateTimeFormatter.ofPattern("MM/yyyy"))
+                        + " (" + arquivo.nome() + ") já foi importado: importá-lo de novo duplicaria os lançamentos.");
+            }
+        }
         PreviaDaImportacao.AjusteInicial ajuste = previa.ajusteInicial();
-        if (ajuste != null) {
+        if (ajuste != null
+                && !planejamento.existeAjusteDeReservaComMotivoIniciadoPor(PreviaDaImportacao.MOTIVO_DO_SALDO_INICIAL)) {
             planejamento.registrarAjusteDeReserva(ajuste.data(), ajuste.valor(), ajuste.motivo());
         }
         for (PreviaDaImportacao.LancamentoAImportar lancamento : previa.lancamentos()) {

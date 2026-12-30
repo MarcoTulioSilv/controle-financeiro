@@ -14,6 +14,7 @@ import java.time.YearMonth;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -341,7 +342,43 @@ class PreviaDaImportacaoTest {
                 .containsExactly("Os arquivos outubro.xlsx e outubro (1).xlsx são do mesmo mês (10/2026).");
     }
 
+    @Test
+    void mesJaImportadoAntesImpedeAImportacao() {
+        // Arrange: outubro já tem lançamentos com origem IMPORTACAO; novembro, não
+        PlanilhaLida outubro = planilha("outubro.xlsx", null, despesa(5, dia(3), "10.00", "Pão", "Pessoal MT"));
+        PlanilhaLida novembro = planilha("novembro.xlsx", null,
+                despesa(5, LocalDate.of(2026, 11, 3), "10.00", "Pão", "Pessoal MT"));
+        List<PlanilhaLida> planilhas = List.of(outubro, novembro);
+        PreviaDaImportacao.ImportacoesAnteriores anteriores =
+                new PreviaDaImportacao.ImportacoesAnteriores(Set.of(OUT_2026), false);
+
+        // Act
+        PreviaDaImportacao previa = montar(planilhas, sugerir(planilhas), anteriores);
+
+        // Assert
+        assertThat(previa.podeImportar()).isFalse();
+        assertThat(previa.pendencias()).containsExactly("O mês 10/2026 (outubro.xlsx) já foi importado:"
+                + " importá-lo de novo duplicaria os lançamentos. Tire o arquivo do envio.");
+    }
+
     // ----- saldo inicial (RF18) -----
+
+    @Test
+    void saldoInicialNaoEhRepetidoSeJaHouverUmVindoDeImportacao() {
+        // Arrange: outubro foi importado antes; agora chega novembro, com o L8 = saldo final de outubro
+        PlanilhaLida novembro = planilha("novembro.xlsx", new BigDecimal("1800.00"),
+                despesa(5, LocalDate.of(2026, 11, 3), "10.00", "Pão", "Pessoal MT"));
+        PreviaDaImportacao.ImportacoesAnteriores anteriores =
+                new PreviaDaImportacao.ImportacoesAnteriores(Set.of(OUT_2026), true);
+
+        // Act
+        PreviaDaImportacao previa = montar(List.of(novembro), sugerir(novembro), anteriores);
+
+        // Assert
+        assertThat(previa.ajusteInicial()).isNull();
+        assertThat(previa.saldoInicialJaImportado()).isTrue();
+        assertThat(previa.podeImportar()).isTrue();
+    }
 
     @Test
     void soOSaldoInicialDoMesMaisAntigoViraAjusteDaReservaNaVesperaDoMes() {
@@ -425,7 +462,12 @@ class PreviaDaImportacaoTest {
     }
 
     private static PreviaDaImportacao montar(List<PlanilhaLida> planilhas, EscolhasDaImportacao escolhas) {
-        return PreviaDaImportacao.montar(planilhas, escolhas, CATEGORIAS, DESTINATARIOS);
+        return montar(planilhas, escolhas, PreviaDaImportacao.ImportacoesAnteriores.NENHUMA);
+    }
+
+    private static PreviaDaImportacao montar(
+            List<PlanilhaLida> planilhas, EscolhasDaImportacao escolhas, PreviaDaImportacao.ImportacoesAnteriores anteriores) {
+        return PreviaDaImportacao.montar(planilhas, escolhas, CATEGORIAS, DESTINATARIOS, anteriores);
     }
 
     private static PreviaDaImportacao.Linha linha(PreviaDaImportacao previa, int indice) {

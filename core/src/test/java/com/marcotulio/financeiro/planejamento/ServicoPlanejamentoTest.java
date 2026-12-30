@@ -174,6 +174,17 @@ class ServicoPlanejamentoTest extends TesteDeIntegracao {
     }
 
     @Test
+    void encontraOAjusteDaReservaPeloInicioDoMotivo() {
+        // Arrange
+        servico.registrarAjusteDeReserva(LocalDate.of(2026, 9, 30), new BigDecimal("1500.00"),
+                "Saldo inicial da planilha (antes de 10/2026)");
+
+        // Act e Assert
+        assertThat(servico.existeAjusteDeReservaComMotivoIniciadoPor("Saldo inicial da planilha")).isTrue();
+        assertThat(servico.existeAjusteDeReservaComMotivoIniciadoPor("Correção")).isFalse();
+    }
+
+    @Test
     void ajusteDaReservaPodeSerNegativo() {
         // Act
         servico.registrarAjusteDeReserva(LocalDate.of(2026, 9, 30), new BigDecimal("-200.00"), "Saldo inicial");

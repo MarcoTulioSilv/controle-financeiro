@@ -40,11 +40,14 @@ import java.util.stream.Collectors;
  *   <li>O "para quem" da linha prevalece sobre o escolhido em lote para a categoria.</li>
  *   <li>O mês de referência de cada lançamento é o mês do arquivo, como se informado à mão
  *       (RF01). Data anterior ao mês é sinalizada; posterior impede a gravação (RN02).</li>
- *   <li>Só o saldo inicial do mês mais antigo vira ajuste da reserva (RF18).</li>
+ *   <li>Só o saldo inicial do mês mais antigo vira ajuste da reserva (RF18), e só se nenhuma
+ *       importação anterior já gravou um.</li>
+ *   <li>Um mês que já tem lançamentos importados não é importado de novo.</li>
  * </ul>
  *
  * @param pendencias o que impede a importação; vazia, a importação pode ser gravada
  * @param ajusteInicial o saldo inicial que vira ajuste da reserva, ou {@code null} se não houver
+ * @param saldoInicialJaImportado uma importação anterior já gravou o saldo inicial
  * @param lancamentos as linhas prontas para gravar (todas, quando não há pendências)
  */
 record PreviaDaImportacao(
@@ -52,7 +55,14 @@ record PreviaDaImportacao(
         List<Grupo> grupos,
         List<String> pendencias,
         AjusteInicial ajusteInicial,
+        boolean saldoInicialJaImportado,
         List<LancamentoAImportar> lancamentos) {
+
+    /**
+     * O início do motivo do ajuste da reserva gravado pela importação. A tabela do ajuste não tem
+     * origem: é por este texto que se sabe que o saldo inicial já foi importado.
+     */
+    static final String MOTIVO_DO_SALDO_INICIAL = "Saldo inicial da planilha";
 
     private static final DateTimeFormatter MES_E_ANO = DateTimeFormatter.ofPattern("MM/yyyy");
     private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -97,6 +107,21 @@ record PreviaDaImportacao(
             int quantidadeDeLinhas,
             Long categoriaEscolhida,
             Long paraQuemEscolhido) {
+    }
+
+    /**
+     * O que importações anteriores já gravaram no banco.
+     *
+     * @param meses os meses de referência que já têm lançamentos com origem {@code IMPORTACAO}
+     * @param saldoInicial já há um ajuste da reserva vindo do saldo inicial da planilha
+     */
+    record ImportacoesAnteriores(Set<YearMonth> meses, boolean saldoInicial) {
+
+        static final ImportacoesAnteriores NENHUMA = new ImportacoesAnteriores(Set.of(), false);
+
+        ImportacoesAnteriores {
+            meses = Set.copyOf(meses);
+        }
     }
 
     /** O saldo anterior ao mês mais antigo, gravado como o primeiro ajuste da reserva (RF18). */
@@ -158,10 +183,11 @@ record PreviaDaImportacao(
             List<PlanilhaLida> planilhas,
             EscolhasDaImportacao escolhas,
             List<CategoriaCadastrada> categorias,
-            List<DestinatarioCadastrado> destinatarios) {
+            List<DestinatarioCadastrado> destinatarios,
+            ImportacoesAnteriores anteriores) {
         List<String> pendencias = new ArrayList<>();
-        pendencias.addAll(pendenciasDosMeses(planilhas, escolhas));
-        AjusteInicial ajuste = ajusteInicial(planilhas, escolhas, pendencias);
+        pendencias.addAll(pendenciasDosMeses(planilhas, escolhas, anteriores));
+        AjusteInicial ajuste = anteriores.saldoInicial() ? null : ajusteInicial(planilhas, escolhas, pendencias);
 
         List<CategoriaDaPlanilha> categoriasDaPlanilha = grupos(planilhas, destinatarios);
         Map<Integer, Long> categoriaDoGrupo = categoriasValidas(categoriasDaPlanilha, escolhas, categorias);
@@ -250,13 +276,17 @@ record PreviaDaImportacao(
             arquivos.add(new Arquivo(indice, planilhas.get(indice).nomeDoArquivo(), escolhas.meses().get(indice),
                     linhasDosArquivos.getOrDefault(indice, List.of())));
         }
-        return new PreviaDaImportacao(arquivos, grupos, pendencias, ajuste, lancamentos);
+        return new PreviaDaImportacao(arquivos, grupos, pendencias, ajuste, anteriores.saldoInicial(), lancamentos);
     }
 
     // ----- meses e saldo inicial -----
 
-    /** Todo arquivo precisa de um mês, e dois arquivos não podem ser do mesmo mês. */
-    private static List<String> pendenciasDosMeses(List<PlanilhaLida> planilhas, EscolhasDaImportacao escolhas) {
+    /**
+     * Todo arquivo precisa de um mês; dois arquivos não podem ser do mesmo mês; e um mês já
+     * importado não pode ser importado de novo, porque os lançamentos ficariam duplicados.
+     */
+    private static List<String> pendenciasDosMeses(
+            List<PlanilhaLida> planilhas, EscolhasDaImportacao escolhas, ImportacoesAnteriores anteriores) {
         List<String> pendencias = new ArrayList<>();
         Map<YearMonth, String> arquivoDoMes = new HashMap<>();
         for (int indice = 0; indice < planilhas.size(); indice++) {
@@ -269,6 +299,10 @@ record PreviaDaImportacao(
                         + mes.format(MES_E_ANO) + ").");
             } else {
                 arquivoDoMes.put(mes, nome);
+            }
+            if (mes != null && anteriores.meses().contains(mes)) {
+                pendencias.add("O mês " + mes.format(MES_E_ANO) + " (" + nome + ") já foi importado: importá-lo de novo"
+                        + " duplicaria os lançamentos. Tire o arquivo do envio.");
             }
         }
         return pendencias;
@@ -303,7 +337,7 @@ record PreviaDaImportacao(
         }
         YearMonth mes = escolhas.meses().get(maisAntigo);
         return new AjusteInicial(mes.atDay(1).minusDays(1), saldo,
-                "Saldo inicial da planilha (antes de " + mes.format(MES_E_ANO) + ")");
+                MOTIVO_DO_SALDO_INICIAL + " (antes de " + mes.format(MES_E_ANO) + ")");
     }
 
     private static YearMonth mesMaisFrequente(PlanilhaLida planilha, YearMonth mesPadrao) {

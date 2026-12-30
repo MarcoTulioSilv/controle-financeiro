@@ -1,6 +1,7 @@
 package com.marcotulio.financeiro.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -18,6 +19,7 @@ import com.marcotulio.financeiro.cadastro.ServicoDestinatarios;
 import com.marcotulio.financeiro.cadastro.ServicoUsuarios;
 import com.marcotulio.financeiro.cadastro.TipoCategoria;
 import jakarta.servlet.MultipartConfigElement;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.net.CookieManager;
 import java.net.URI;
@@ -27,6 +29,8 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterEach;
@@ -68,6 +72,9 @@ class ImportacaoWebTest extends TesteDeIntegracao {
 
     @Autowired
     private MultipartConfigElement configuracaoDoEnvio;
+
+    @Autowired
+    private GravacaoDaImportacao gravacao;
 
     @LocalServerPort
     private int porta;
@@ -343,6 +350,84 @@ class ImportacaoWebTest extends TesteDeIntegracao {
         assertThat(contarAjustes()).isZero();
     }
 
+    // ----- importação repetida -----
+
+    @Test
+    void importarOMesmoMesDeNovoEhBloqueadoENaoDuplicaNada() throws Exception {
+        // Arrange: outubro já foi importado
+        importarOutubro();
+        MockHttpSession sessao = enviar(outubro());
+
+        // Act
+        mvc.perform(escolhas(sessao, "importar")
+                        .param("paraQuemDoGrupo-0", String.valueOf(casa))
+                        .param("paraQuemDoGrupo-2", String.valueOf(marco)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("O mês 10/2026 (outubro.xlsx) já foi importado")));
+
+        // Assert
+        assertThat(contarLancamentos()).isEqualTo(4);
+        assertThat(contarAjustes()).isEqualTo(1);
+    }
+
+    @Test
+    void importarOutroMesDepoisNaoRepeteOAjusteDaReserva() throws Exception {
+        // Arrange: outubro já foi importado; o L8 de novembro é só o saldo final de outubro
+        importarOutubro();
+        byte[] planilha = new PlanilhaSintetica()
+                .saldoInicial("1800.00")
+                .despesa(LocalDate.of(2026, 11, 3), "80.00", "Mercado", "Alimentação")
+                .emBytes();
+        MockHttpSession sessao = enviar(new MockMultipartFile("arquivos", "novembro.xlsx", TIPO_XLSX, planilha));
+        String pagina = mvc.perform(get("/importacao/previa").session(sessao).with(user(LOGIN)))
+                .andReturn().getResponse().getContentAsString();
+
+        // Act
+        mvc.perform(post("/importacao/previa").session(sessao).with(user(LOGIN)).with(csrf())
+                        .param("envio", envio(sessao))
+                        .param("acao", "importar")
+                        .param("mes-0", "2026-11")
+                        .param("categoria-0", String.valueOf(alimentacao))
+                        .param("paraQuemDoGrupo-0", String.valueOf(casa)))
+                .andExpect(redirectedUrl("/lancamentos?mes=2026-11"));
+
+        // Assert
+        assertThat(pagina).contains("O saldo inicial já foi importado antes e não será gravado de novo");
+        assertThat(contarLancamentos()).isEqualTo(5);
+        assertThat(jdbc.sql("SELECT data, valor FROM ajuste_reserva")
+                .query((rs, n) -> rs.getString(1) + " " + rs.getString(2)).list())
+                .containsExactly("2026-09-30 1500.00");
+    }
+
+    /**
+     * Uma prévia montada antes de outra importação ser gravada (em outra aba, por exemplo) não
+     * sabe que o mês já foi importado. A gravação confere de novo, dentro da transação.
+     */
+    @Test
+    void gravacaoConfereDeNovoOMesJaImportadoDentroDaTransacao() throws Exception {
+        // Arrange: a prévia de outubro, montada como se nada tivesse sido importado
+        importarOutubro();
+        PlanilhaLida outubro = LeitorDaPlanilha.ler("outubro.xlsx", new ByteArrayInputStream(outubro().getBytes()));
+        EscolhasDaImportacao escolhas = EscolhasDaImportacao.dosCampos(Map.of(
+                "mes-0", "2026-10",
+                "categoria-0", String.valueOf(alimentacao),
+                "categoria-1", String.valueOf(moto),
+                "categoria-2", String.valueOf(salario),
+                "paraQuemDoGrupo-0", String.valueOf(casa),
+                "paraQuemDoGrupo-1", String.valueOf(marco),
+                "paraQuemDoGrupo-2", String.valueOf(marco)));
+        PreviaDaImportacao previaAntiga = PreviaDaImportacao.montar(List.of(outubro), escolhas,
+                categorias.listarTodas(), destinatarios.listarTodos(), PreviaDaImportacao.ImportacoesAnteriores.NENHUMA);
+        assertThat(previaAntiga.podeImportar()).isTrue();
+
+        // Act e Assert
+        assertThatThrownBy(() -> gravacao.gravar(previaAntiga))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("O mês 10/2026 (outubro.xlsx) já foi importado: importá-lo de novo duplicaria os lançamentos.");
+        assertThat(contarLancamentos()).isEqualTo(4);
+        assertThat(contarAjustes()).isEqualTo(1);
+    }
+
     @Test
     void atualizarAPreviaNaoGravaNada() throws Exception {
         // Arrange
@@ -374,6 +459,15 @@ class ImportacaoWebTest extends TesteDeIntegracao {
                 .renda(LocalDate.of(2026, 10, 5), "5000.00", "Salário", "Trabalho A")
                 .emBytes();
         return new MockMultipartFile("arquivos", "outubro.xlsx", TIPO_XLSX, planilha);
+    }
+
+    /** Envia e importa a planilha {@link #outubro()}: 4 lançamentos e o ajuste de R$ 1.500,00. */
+    private void importarOutubro() throws Exception {
+        MockHttpSession sessao = enviar(outubro());
+        mvc.perform(escolhas(sessao, "importar")
+                        .param("paraQuemDoGrupo-0", String.valueOf(casa))
+                        .param("paraQuemDoGrupo-2", String.valueOf(marco)))
+                .andExpect(redirectedUrl("/lancamentos?mes=2026-10"));
     }
 
     private MockHttpSession enviar(MockMultipartFile arquivo) throws Exception {

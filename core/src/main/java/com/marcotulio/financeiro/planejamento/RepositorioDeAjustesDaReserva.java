@@ -6,4 +6,7 @@ import org.springframework.data.repository.Repository;
 interface RepositorioDeAjustesDaReserva extends Repository<AjusteReserva, Long> {
 
     AjusteReserva save(AjusteReserva ajuste);
+
+    /** Consulta derivada do nome: {@code ... WHERE motivo LIKE 'inicio%'}. */
+    boolean existsByMotivoStartingWith(String inicio);
 }

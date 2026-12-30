@@ -30,7 +30,11 @@
             O saldo inicial do mês mais antigo, R$ <strong th:text="${saldoInicial}">1.500,00</strong>, vira um
             ajuste da reserva em <span th:text="${dataDoAjuste}">30/09/2026</span>.
         </p>
-        <p th:unless="${saldoInicial}">Nenhum saldo inicial a importar.</p>
+        <p th:if="${previa.saldoInicialJaImportado()}">
+            O saldo inicial já foi importado antes e não será gravado de novo: o saldo destes arquivos
+            é só o resultado dos meses anteriores, que já estão no sistema.
+        </p>
+        <p th:if="${saldoInicial == null and !previa.saldoInicialJaImportado()}">Nenhum saldo inicial a importar.</p>
 
         <h2>Arquivos</h2>
         <p class="dica">

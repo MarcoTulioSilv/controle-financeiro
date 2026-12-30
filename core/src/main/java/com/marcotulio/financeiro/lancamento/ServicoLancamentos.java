@@ -8,6 +8,8 @@ import com.marcotulio.financeiro.cartao.ServicoFaturas;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -83,6 +85,14 @@ public class ServicoLancamentos {
         return lancamentos.listarDoMes(mesReferencia.atDay(1)).stream()
                 .map(Lancamento::paraConsulta)
                 .toList();
+    }
+
+    /** Os meses de referência que já têm lançamentos com origem {@code IMPORTACAO} (RF11). */
+    @Transactional(readOnly = true)
+    public Set<YearMonth> mesesComLancamentosImportados() {
+        return lancamentos.listarMesesComLancamentosImportados().stream()
+                .map(YearMonth::parse)
+                .collect(Collectors.toSet());
     }
 
     @Transactional(readOnly = true)

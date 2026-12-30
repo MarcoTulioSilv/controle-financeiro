@@ -49,4 +49,16 @@ interface RepositorioDeLancamentos extends Repository<Lancamento, Long> {
                AND excluido_em IS NULL
             """, nativeQuery = true)
     BigDecimal somarParcelasPosterioresA(long dividaId, LocalDate mes);
+
+    /**
+     * Os meses de referência que já têm lançamentos importados da planilha, no formato
+     * {@code 2026-10}. O texto evita depender de como o driver converte uma coluna {@code DATE}.
+     */
+    @Query(value = """
+            SELECT DISTINCT DATE_FORMAT(mes_referencia, '%Y-%m')
+              FROM lancamento
+             WHERE origem = 'IMPORTACAO'
+               AND excluido_em IS NULL
+            """, nativeQuery = true)
+    List<String> listarMesesComLancamentosImportados();
 }

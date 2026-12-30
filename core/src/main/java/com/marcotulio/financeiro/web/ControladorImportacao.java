@@ -6,6 +6,8 @@ import com.marcotulio.financeiro.cadastro.ServicoCategorias;
 import com.marcotulio.financeiro.cadastro.ServicoDestinatarios;
 import com.marcotulio.financeiro.cadastro.TipoCategoria;
 import com.marcotulio.financeiro.compartilhado.ValorEmReais;
+import com.marcotulio.financeiro.lancamento.ServicoLancamentos;
+import com.marcotulio.financeiro.planejamento.ServicoPlanejamento;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.io.InputStream;
@@ -46,16 +48,22 @@ class ControladorImportacao {
 
     private final ServicoCategorias categorias;
     private final ServicoDestinatarios destinatarios;
+    private final ServicoLancamentos lancamentos;
+    private final ServicoPlanejamento planejamento;
     private final GravacaoDaImportacao gravacao;
     private final Clock relogio;
 
     ControladorImportacao(
             ServicoCategorias categorias,
             ServicoDestinatarios destinatarios,
+            ServicoLancamentos lancamentos,
+            ServicoPlanejamento planejamento,
             GravacaoDaImportacao gravacao,
             Clock relogio) {
         this.categorias = categorias;
         this.destinatarios = destinatarios;
+        this.lancamentos = lancamentos;
+        this.planejamento = planejamento;
         this.gravacao = gravacao;
         this.relogio = relogio;
     }
@@ -106,7 +114,7 @@ class ControladorImportacao {
         EscolhasDaImportacao sugeridas = PreviaDaImportacao.sugerir(
                 enviadas.planilhas(), todasAsCategorias, todosOsDestinatarios, YearMonth.now(relogio));
         return mostrarPrevia(modelo, enviadas, PreviaDaImportacao.montar(
-                enviadas.planilhas(), sugeridas, todasAsCategorias, todosOsDestinatarios));
+                enviadas.planilhas(), sugeridas, todasAsCategorias, todosOsDestinatarios, importacoesAnteriores()));
     }
 
     /**
@@ -132,7 +140,8 @@ class ControladorImportacao {
             return "redirect:/importacao/previa";
         }
         PreviaDaImportacao previa = PreviaDaImportacao.montar(enviadas.planilhas(),
-                EscolhasDaImportacao.dosCampos(campos), categorias.listarTodas(), destinatarios.listarTodos());
+                EscolhasDaImportacao.dosCampos(campos), categorias.listarTodas(), destinatarios.listarTodos(),
+                importacoesAnteriores());
         if ("importar".equals(acao) && previa.podeImportar()) {
             try {
                 int importados = gravacao.gravar(previa);
@@ -162,6 +171,12 @@ class ControladorImportacao {
             modelo.addAttribute("dataDoAjuste", ajuste.data().format(DATA));
         }
         return PREVIA;
+    }
+
+    /** O que já foi importado antes, para a prévia não duplicar meses nem o saldo inicial. */
+    private PreviaDaImportacao.ImportacoesAnteriores importacoesAnteriores() {
+        return new PreviaDaImportacao.ImportacoesAnteriores(lancamentos.mesesComLancamentosImportados(),
+                planejamento.existeAjusteDeReservaComMotivoIniciadoPor(PreviaDaImportacao.MOTIVO_DO_SALDO_INICIAL));
     }
 
     /** O mês da lista de lançamentos aberta depois da importação. */
