@@ -22,6 +22,8 @@
         mesmos campos: "Atualizar prévia" só confere; "Importar" grava, se não houver pendências.
     */-->
     <form th:action="@{/importacao/previa}" method="post">
+        <!--/* Identifica o envio desta prévia: escolhas de um envio substituído são recusadas. */-->
+        <input type="hidden" name="envio" th:value="${envio}">
 
         <h2>Saldo inicial</h2>
         <p th:if="${saldoInicial}">

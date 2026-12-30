@@ -221,7 +221,8 @@ class ImportacaoWebTest extends TesteDeIntegracao {
                 .contains("Escolha a categoria do sistema para &quot;Alimentação&quot; (despesa).")
                 .contains("Parece uma parcela")
                 .contains("1.500,00")
-                .contains("name=\"_csrf\"");
+                .contains("name=\"_csrf\"")
+                .contains("name=\"envio\" value=\"" + envio(sessao) + "\"");
         // "Moto MT" → Marco já vem escolhido na linha; o lote nunca vem pré-selecionado (RF13).
         assertThat(pagina).containsPattern(
                 "name=\"paraQuemDaLinha-1\">\\s*<option value=\"\">[^<]*</option>\\s*"
@@ -302,6 +303,7 @@ class ImportacaoWebTest extends TesteDeIntegracao {
 
         // Act
         mvc.perform(post("/importacao/previa").session(sessao).with(user(LOGIN)).with(csrf())
+                        .param("envio", envio(sessao))
                         .param("acao", "importar")
                         .param("mes-0", "2026-10")
                         .param("categoria-0", String.valueOf(alimentacao))
@@ -309,6 +311,32 @@ class ImportacaoWebTest extends TesteDeIntegracao {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(
                         "outubro.xlsx, linha 6 das despesas: A descrição aceita no máximo 200 caracteres.")));
+
+        // Assert
+        assertThat(contarLancamentos()).isZero();
+        assertThat(contarAjustes()).isZero();
+    }
+
+    @Test
+    void escolhasDeUmEnvioAnteriorSaoRecusadasSemGravarNada() throws Exception {
+        // Arrange: a prévia de outubro ficou aberta numa aba do navegador...
+        MockHttpSession sessao = enviar(outubro());
+        MockHttpServletRequestBuilder escolhasDeOutubro = escolhas(sessao, "importar")
+                .param("paraQuemDoGrupo-0", String.valueOf(casa))
+                .param("paraQuemDoGrupo-2", String.valueOf(marco));
+        // ...e, em outra aba, foi enviado outro arquivo, com outras linhas nas mesmas posições
+        byte[] outra = new PlanilhaSintetica()
+                .despesa(LocalDate.of(2026, 11, 3), "80.00", "Farmácia", "Saúde")
+                .emBytes();
+        mvc.perform(multipart("/importacao").file(new MockMultipartFile("arquivos", "novembro.xlsx", TIPO_XLSX, outra))
+                        .session(sessao).with(user(LOGIN)).with(csrf()))
+                .andExpect(redirectedUrl("/importacao/previa"));
+
+        // Act
+        mvc.perform(escolhasDeOutubro)
+                .andExpect(redirectedUrl("/importacao/previa"))
+                .andExpect(flash().attribute("erro", "Outros arquivos foram enviados depois desta prévia (talvez em"
+                        + " outra aba). Esta é a prévia do envio mais recente: confira as escolhas antes de importar."));
 
         // Assert
         assertThat(contarLancamentos()).isZero();
@@ -358,6 +386,7 @@ class ImportacaoWebTest extends TesteDeIntegracao {
     /** O mês e o mapeamento das categorias da planilha {@link #outubro()}, com a pessoa da linha 1 ("Moto MT"). */
     private MockHttpServletRequestBuilder escolhas(MockHttpSession sessao, String acao) {
         return post("/importacao/previa").session(sessao).with(user(LOGIN)).with(csrf())
+                .param("envio", envio(sessao))
                 .param("acao", acao)
                 .param("mes-0", "2026-10")
                 .param("categoria-0", String.valueOf(alimentacao))
@@ -365,6 +394,11 @@ class ImportacaoWebTest extends TesteDeIntegracao {
                 .param("categoria-2", String.valueOf(salario))
                 .param("paraQuemDaLinha-1", String.valueOf(marco))
                 .param("paraQuemDaLinha-2", String.valueOf(marco));
+    }
+
+    /** O identificador do envio atual, que a página da prévia leva num campo oculto. */
+    private static String envio(MockHttpSession sessao) {
+        return ((PlanilhasEnviadas) sessao.getAttribute(ControladorImportacao.PLANILHAS_NA_SESSAO)).id();
     }
 
     private URI endereco(String caminho) {

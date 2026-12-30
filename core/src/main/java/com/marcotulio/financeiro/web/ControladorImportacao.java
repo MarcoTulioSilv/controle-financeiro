@@ -90,7 +90,7 @@ class ControladorImportacao {
                 return ENVIO;
             }
         }
-        sessao.setAttribute(PLANILHAS_NA_SESSAO, new PlanilhasEnviadas(planilhas));
+        sessao.setAttribute(PLANILHAS_NA_SESSAO, PlanilhasEnviadas.novo(planilhas));
         return "redirect:/importacao/previa";
     }
 
@@ -105,7 +105,7 @@ class ControladorImportacao {
         List<DestinatarioCadastrado> todosOsDestinatarios = destinatarios.listarTodos();
         EscolhasDaImportacao sugeridas = PreviaDaImportacao.sugerir(
                 enviadas.planilhas(), todasAsCategorias, todosOsDestinatarios, YearMonth.now(relogio));
-        return mostrarPrevia(modelo, PreviaDaImportacao.montar(
+        return mostrarPrevia(modelo, enviadas, PreviaDaImportacao.montar(
                 enviadas.planilhas(), sugeridas, todasAsCategorias, todosOsDestinatarios));
     }
 
@@ -126,6 +126,11 @@ class ControladorImportacao {
             redirecionamento.addFlashAttribute("erro", "A prévia expirou: envie os arquivos de novo.");
             return "redirect:/importacao";
         }
+        if (!enviadas.ehOEnvio(campos.get("envio"))) {
+            redirecionamento.addFlashAttribute("erro", "Outros arquivos foram enviados depois desta prévia (talvez em"
+                    + " outra aba). Esta é a prévia do envio mais recente: confira as escolhas antes de importar.");
+            return "redirect:/importacao/previa";
+        }
         PreviaDaImportacao previa = PreviaDaImportacao.montar(enviadas.planilhas(),
                 EscolhasDaImportacao.dosCampos(campos), categorias.listarTodas(), destinatarios.listarTodos());
         if ("importar".equals(acao) && previa.podeImportar()) {
@@ -139,11 +144,12 @@ class ControladorImportacao {
                 modelo.addAttribute("erro", recusa.getMessage());
             }
         }
-        return mostrarPrevia(modelo, previa);
+        return mostrarPrevia(modelo, enviadas, previa);
     }
 
-    private String mostrarPrevia(Model modelo, PreviaDaImportacao previa) {
+    private String mostrarPrevia(Model modelo, PlanilhasEnviadas enviadas, PreviaDaImportacao previa) {
         List<CategoriaCadastrada> todas = categorias.listarTodas();
+        modelo.addAttribute("envio", enviadas.id());
         modelo.addAttribute("previa", previa);
         modelo.addAttribute("categoriasDeDespesa", todas.stream()
                 .filter(categoria -> categoria.tipo() == TipoCategoria.DESPESA).toList());
