@@ -22,6 +22,7 @@ import java.util.Objects;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -46,6 +47,18 @@ class ControladorImportacao {
     private static final String PREVIA = "importacao/previa";
     private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
+    /**
+     * Quatro anos de planilhas. O Tomcat aceita 50 partes por envio ({@code max-part-count}): os
+     * arquivos e o token CSRF. Com 48, sobra folga, e quem passa disso vê a mesma mensagem que
+     * aparece quando o próprio Tomcat recusa o envio ({@link FiltroDoEnvioDeArquivos}).
+     */
+    static final int MAXIMO_DE_ARQUIVOS = 48;
+
+    /** Os números repetem os limites do application.yaml. */
+    static final String MENSAGEM_DO_LIMITE = "O envio passou do limite: no máximo " + MAXIMO_DE_ARQUIVOS
+            + " arquivos de uma vez, cada um com até 5MB, e 40MB ao todo. Envie os meses em partes, do mais"
+            + " antigo para o mais recente.";
+
     private final ServicoCategorias categorias;
     private final ServicoDestinatarios destinatarios;
     private final ServicoLancamentos lancamentos;
@@ -68,8 +81,18 @@ class ControladorImportacao {
         this.relogio = relogio;
     }
 
+    /** Para a página de envio informar o limite. */
+    @ModelAttribute("maximoDeArquivos")
+    int maximoDeArquivos() {
+        return MAXIMO_DE_ARQUIVOS;
+    }
+
+    /** @param limite presente quando o {@link FiltroDoEnvioDeArquivos} recusou um envio fora dos limites */
     @GetMapping
-    String envio() {
+    String envio(@RequestParam(required = false) String limite, Model modelo) {
+        if (limite != null) {
+            modelo.addAttribute("erro", MENSAGEM_DO_LIMITE);
+        }
         return ENVIO;
     }
 
@@ -83,6 +106,10 @@ class ControladorImportacao {
         List<MultipartFile> escolhidos = arquivos.stream().filter(arquivo -> !arquivo.isEmpty()).toList();
         if (escolhidos.isEmpty()) {
             modelo.addAttribute("erro", "Escolha ao menos um arquivo .xlsx.");
+            return ENVIO;
+        }
+        if (escolhidos.size() > MAXIMO_DE_ARQUIVOS) {
+            modelo.addAttribute("erro", MENSAGEM_DO_LIMITE);
             return ENVIO;
         }
         List<PlanilhaLida> planilhas = new ArrayList<>();

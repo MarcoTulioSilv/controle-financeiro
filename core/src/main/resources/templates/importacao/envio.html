@@ -23,6 +23,10 @@
             Um arquivo por mês, com as abas Resumo e Transações. Escolha vários de uma vez para
             importar o histórico inteiro. Os arquivos são lidos em memória e não ficam guardados.
         </p>
+        <p class="dica">
+            Até <span th:text="${maximoDeArquivos}">48</span>
+            arquivos por envio, de até 5MB cada. Com mais meses, envie em partes, do mais antigo para o mais recente.
+        </p>
         <p class="dica">Nada é gravado agora: antes vem uma prévia, para conferir e completar.</p>
 
         <button type="submit">Ver prévia</button>

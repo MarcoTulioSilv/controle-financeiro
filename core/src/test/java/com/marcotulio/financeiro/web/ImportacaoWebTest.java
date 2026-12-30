@@ -43,6 +43,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 
 /**
  * Tela de importação da planilha (RF11): envio, prévia e gravação, com controle de acesso e CSRF.
@@ -216,6 +217,69 @@ class ImportacaoWebTest extends TesteDeIntegracao {
                     destino -> assertThat(destino).endsWith("/lancamentos?mes=2026-10"));
             assertThat(contarLancamentos()).isEqualTo(quantidade);
         }
+    }
+
+    // ----- limites do envio -----
+
+    private static final String MENSAGEM_DO_LIMITE = "O envio passou do limite: no máximo 48 arquivos de uma vez,"
+            + " cada um com até 5MB, e 40MB ao todo. Envie os meses em partes, do mais antigo para o mais recente.";
+
+    @Test
+    void mensagemDoLimiteCombinaComAConfiguracaoDoServidor() {
+        // Act e Assert: a mensagem repete os números do application.yaml
+        assertThat(configuracaoDoEnvio.getMaxFileSize()).isEqualTo(5L * 1024 * 1024);
+        assertThat(configuracaoDoEnvio.getMaxRequestSize()).isEqualTo(40L * 1024 * 1024);
+        assertThat(ControladorImportacao.MENSAGEM_DO_LIMITE).isEqualTo(MENSAGEM_DO_LIMITE);
+    }
+
+    @Test
+    void maisArquivosQueOLimiteDaAplicacaoMostraOLimite() throws Exception {
+        // Arrange: 49 arquivos cabem nas partes do Tomcat (49 + o token = 50), mas passam do limite
+        MockMultipartHttpServletRequestBuilder envio = multipart("/importacao");
+        for (int arquivo = 1; arquivo <= 49; arquivo++) {
+            envio.file(new MockMultipartFile("arquivos", "mes-" + arquivo + ".xlsx", TIPO_XLSX, new byte[] {1}));
+        }
+
+        // Act e Assert
+        mvc.perform(envio.with(user(LOGIN)).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(MENSAGEM_DO_LIMITE)));
+    }
+
+    /**
+     * Acima do limite de partes ({@code server.tomcat.max-part-count}), o Tomcat recusa o corpo
+     * inteiro, e nem o token CSRF é lido: sem o tratamento, o navegador recebia 413. O MockMvc não
+     * passa pelo Tomcat, por isso os testes de limite usam o servidor de verdade.
+     */
+    @Test
+    void arquivosAlemDoLimiteDePartesDoServidorVoltamParaOEnvioComOLimite() throws Exception {
+        // Arrange
+        byte[][] arquivos = new byte[60][];
+        for (int arquivo = 0; arquivo < arquivos.length; arquivo++) {
+            arquivos[arquivo] = new byte[] {1};
+        }
+
+        // Act e Assert
+        conferirQueVoltaParaOEnvioComOLimite(arquivos);
+    }
+
+    /** Acima do tamanho por arquivo, o token CSRF também se perde: sem o tratamento, o navegador recebia 403. */
+    @Test
+    void arquivoMaiorQueOLimiteVoltaParaOEnvioComOLimite() throws Exception {
+        // Act e Assert
+        conferirQueVoltaParaOEnvioComOLimite(new byte[5 * 1024 * 1024 + 1]);
+    }
+
+    @Test
+    void envioMaiorQueOLimiteTotalVoltaParaOEnvioComOLimite() throws Exception {
+        // Arrange: 9 arquivos de 4,5MB, cada um dentro do limite, mas 40,5MB ao todo
+        byte[][] arquivos = new byte[9][];
+        for (int arquivo = 0; arquivo < arquivos.length; arquivo++) {
+            arquivos[arquivo] = new byte[4608 * 1024];
+        }
+
+        // Act e Assert
+        conferirQueVoltaParaOEnvioComOLimite(arquivos);
     }
 
     /**
@@ -521,6 +585,19 @@ class ImportacaoWebTest extends TesteDeIntegracao {
 
     private URI endereco(String caminho) {
         return URI.create("http://127.0.0.1:" + porta + caminho);
+    }
+
+    private void conferirQueVoltaParaOEnvioComOLimite(byte[]... arquivos) throws Exception {
+        try (HttpClient navegador = entrarPeloNavegador()) {
+            // Act
+            HttpResponse<String> envio = enviarPeloNavegador(navegador, arquivos);
+
+            // Assert
+            assertThat(envio.statusCode()).isEqualTo(302);
+            String destino = envio.headers().firstValue("Location").orElseThrow();
+            assertThat(paginaPeloNavegador(navegador, URI.create(destino).getRawPath() + "?"
+                    + URI.create(destino).getRawQuery())).contains(MENSAGEM_DO_LIMITE);
+        }
     }
 
     /** Um navegador (com cookies) já conectado como {@link #LOGIN}, no servidor de verdade. */

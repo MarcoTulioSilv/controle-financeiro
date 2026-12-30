@@ -43,6 +43,13 @@ server:
     # Tomcat lê os campos antes do login ser conferido), mas 20.000 campos curtos são poucos
     # megabytes, e o formulário inteiro continua limitado a 2MB (max-http-form-post-size).
     max-parameter-count: 20000
+    # Partes de um envio de arquivos: os arquivos e o token CSRF. É o padrão, escrito aqui
+    # porque a aplicação aceita até 48 arquivos (ControladorImportacao) contando com ele.
+    max-part-count: 50
+    # Quando recusa um envio grande demais, o Tomcat lê e descarta o resto do corpo até este
+    # limite antes de responder; acima dele, fecha a conexão, e o navegador mostra "conexão
+    # redefinida" em vez da mensagem com os limites. 100MB cobre bem o limite de 40MB do envio.
+    max-swallow-size: 100MB
   servlet:
     session:
       cookie:
