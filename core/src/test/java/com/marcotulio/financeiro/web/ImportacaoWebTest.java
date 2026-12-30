@@ -57,6 +57,7 @@ class ImportacaoWebTest extends TesteDeIntegracao {
     private static final String TIPO_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     private static final String SENHA = "senha-de-teste";
     private static final Pattern TOKEN_CSRF = Pattern.compile("name=\"_csrf\" value=\"([^\"]+)\"");
+    private static final Pattern ID_DO_ENVIO = Pattern.compile("name=\"envio\" value=\"([^\"]+)\"");
 
     @Autowired
     private MockMvc mvc;
@@ -165,32 +166,55 @@ class ImportacaoWebTest extends TesteDeIntegracao {
     @Test
     void envioPeloNavegadorComOTokenNoCorpoMultipartEhAceito() throws Exception {
         // Arrange
-        usuarios.cadastrarSeAusente("Marco", LOGIN, SENHA, "@mt");
-        try (HttpClient navegador = HttpClient.newBuilder().cookieHandler(new CookieManager()).build()) {
-            String tokenDoLogin = token(navegador, "/login");
-            HttpResponse<String> login = navegador.send(HttpRequest.newBuilder(endereco("/login"))
-                            .header("Content-Type", "application/x-www-form-urlencoded")
-                            .POST(HttpRequest.BodyPublishers.ofString("login=" + LOGIN + "&senha=" + SENHA
-                                    + "&_csrf=" + URLEncoder.encode(tokenDoLogin, StandardCharsets.UTF_8)))
-                            .build(),
-                    HttpResponse.BodyHandlers.ofString());
-            assertThat(login.headers().firstValue("Location")).hasValueSatisfying(
-                    destino -> assertThat(destino).doesNotContain("erro"));
-            String tokenDoEnvio = token(navegador, "/importacao");
-            String fronteira = "fronteira-do-teste";
-
+        try (HttpClient navegador = entrarPeloNavegador()) {
             // Act
-            HttpResponse<String> envio = navegador.send(HttpRequest.newBuilder(endereco("/importacao"))
-                            .header("Content-Type", "multipart/form-data; boundary=" + fronteira)
-                            .POST(HttpRequest.BodyPublishers.ofByteArray(
-                                    corpoMultipart(fronteira, tokenDoEnvio, outubro().getBytes())))
-                            .build(),
-                    HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> envio = enviarPeloNavegador(navegador, outubro().getBytes());
 
             // Assert
             assertThat(envio.statusCode()).isEqualTo(302);
             assertThat(envio.headers().firstValue("Location")).hasValueSatisfying(
                     destino -> assertThat(destino).endsWith("/importacao/previa"));
+        }
+    }
+
+    /**
+     * Cada linha da prévia manda um campo ("paraQuemDaLinha-57"), e o Tomcat recusa com 400 um
+     * formulário com mais campos que o limite {@code server.tomcat.max-parameter-count}. O
+     * MockMvc não passa pelo Tomcat, por isso o teste usa o servidor de verdade.
+     */
+    @Test
+    void previaComMaisDeMilLinhasEhImportadaPeloNavegador() throws Exception {
+        // Arrange: 1.500 linhas, bem acima dos 1.000 campos que o Tomcat aceita por padrão
+        int quantidade = 1500;
+        PlanilhaSintetica planilha = new PlanilhaSintetica();
+        for (int linha = 0; linha < quantidade; linha++) {
+            planilha.despesa(LocalDate.of(2026, 10, 1 + linha % 28), "1.00", "Compra " + linha, "Alimentação");
+        }
+        try (HttpClient navegador = entrarPeloNavegador()) {
+            assertThat(enviarPeloNavegador(navegador, planilha.emBytes()).statusCode()).isEqualTo(302);
+            String pagina = paginaPeloNavegador(navegador, "/importacao/previa");
+            StringBuilder formulario = new StringBuilder()
+                    .append("_csrf=").append(URLEncoder.encode(campo(TOKEN_CSRF, pagina), StandardCharsets.UTF_8))
+                    .append("&envio=").append(campo(ID_DO_ENVIO, pagina))
+                    .append("&acao=importar&mes-0=2026-10")
+                    .append("&categoria-0=").append(alimentacao)
+                    .append("&paraQuemDoGrupo-0=").append(casa);
+            for (int linha = 0; linha < quantidade; linha++) {
+                formulario.append("&paraQuemDaLinha-").append(linha).append('=');
+            }
+
+            // Act
+            HttpResponse<String> importacao = navegador.send(HttpRequest.newBuilder(endereco("/importacao/previa"))
+                            .header("Content-Type", "application/x-www-form-urlencoded")
+                            .POST(HttpRequest.BodyPublishers.ofString(formulario.toString()))
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+
+            // Assert
+            assertThat(importacao.statusCode()).isEqualTo(302);
+            assertThat(importacao.headers().firstValue("Location")).hasValueSatisfying(
+                    destino -> assertThat(destino).endsWith("/lancamentos?mes=2026-10"));
+            assertThat(contarLancamentos()).isEqualTo(quantidade);
         }
     }
 
@@ -499,25 +523,58 @@ class ImportacaoWebTest extends TesteDeIntegracao {
         return URI.create("http://127.0.0.1:" + porta + caminho);
     }
 
-    private String token(HttpClient navegador, String caminho) throws Exception {
-        String pagina = navegador.send(HttpRequest.newBuilder(endereco(caminho)).build(),
-                HttpResponse.BodyHandlers.ofString()).body();
-        Matcher token = TOKEN_CSRF.matcher(pagina);
-        assertThat(token.find()).as("token CSRF na página " + caminho).isTrue();
-        return token.group(1);
+    /** Um navegador (com cookies) já conectado como {@link #LOGIN}, no servidor de verdade. */
+    private HttpClient entrarPeloNavegador() throws Exception {
+        usuarios.cadastrarSeAusente("Marco", LOGIN, SENHA, "@mt");
+        HttpClient navegador = HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
+        String token = campo(TOKEN_CSRF, paginaPeloNavegador(navegador, "/login"));
+        HttpResponse<String> login = navegador.send(HttpRequest.newBuilder(endereco("/login"))
+                        .header("Content-Type", "application/x-www-form-urlencoded")
+                        .POST(HttpRequest.BodyPublishers.ofString("login=" + LOGIN + "&senha=" + SENHA
+                                + "&_csrf=" + URLEncoder.encode(token, StandardCharsets.UTF_8)))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(login.headers().firstValue("Location")).hasValueSatisfying(
+                destino -> assertThat(destino).doesNotContain("erro"));
+        return navegador;
     }
 
-    /** O corpo que o navegador monta: uma parte com o token e outra com o arquivo. */
-    private static byte[] corpoMultipart(String fronteira, String token, byte[] arquivo) {
+    /** Envia os arquivos pelo formulário da tela de envio, com o token CSRF da página. */
+    private HttpResponse<String> enviarPeloNavegador(HttpClient navegador, byte[]... arquivos) throws Exception {
+        String token = campo(TOKEN_CSRF, paginaPeloNavegador(navegador, "/importacao"));
+        String fronteira = "fronteira-do-teste";
+        return navegador.send(HttpRequest.newBuilder(endereco("/importacao"))
+                        .header("Content-Type", "multipart/form-data; boundary=" + fronteira)
+                        .POST(HttpRequest.BodyPublishers.ofByteArray(corpoMultipart(fronteira, token, arquivos)))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+    }
+
+    private String paginaPeloNavegador(HttpClient navegador, String caminho) throws Exception {
+        return navegador.send(HttpRequest.newBuilder(endereco(caminho)).build(), HttpResponse.BodyHandlers.ofString())
+                .body();
+    }
+
+    private static String campo(Pattern padrao, String pagina) {
+        Matcher campo = padrao.matcher(pagina);
+        assertThat(campo.find()).as("campo " + padrao + " na página").isTrue();
+        return campo.group(1);
+    }
+
+    /** O corpo que o navegador monta: uma parte com o token e uma parte por arquivo. */
+    private static byte[] corpoMultipart(String fronteira, String token, byte[]... arquivos) {
         ByteArrayOutputStream corpo = new ByteArrayOutputStream();
         corpo.writeBytes(("--" + fronteira + "\r\n"
                 + "Content-Disposition: form-data; name=\"_csrf\"\r\n\r\n"
-                + token + "\r\n"
-                + "--" + fronteira + "\r\n"
-                + "Content-Disposition: form-data; name=\"arquivos\"; filename=\"outubro.xlsx\"\r\n"
-                + "Content-Type: " + TIPO_XLSX + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
-        corpo.writeBytes(arquivo);
-        corpo.writeBytes(("\r\n--" + fronteira + "--\r\n").getBytes(StandardCharsets.UTF_8));
+                + token + "\r\n").getBytes(StandardCharsets.UTF_8));
+        for (int indice = 0; indice < arquivos.length; indice++) {
+            corpo.writeBytes(("--" + fronteira + "\r\n"
+                    + "Content-Disposition: form-data; name=\"arquivos\"; filename=\"mes-" + (indice + 1) + ".xlsx\"\r\n"
+                    + "Content-Type: " + TIPO_XLSX + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+            corpo.writeBytes(arquivos[indice]);
+            corpo.writeBytes("\r\n".getBytes(StandardCharsets.UTF_8));
+        }
+        corpo.writeBytes(("--" + fronteira + "--\r\n").getBytes(StandardCharsets.UTF_8));
         return corpo.toByteArray();
     }
 

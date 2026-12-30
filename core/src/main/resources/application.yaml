@@ -35,6 +35,14 @@ spring:
           time_zone: UTC
 
 server:
+  tomcat:
+    # A prévia da importação (RF11) manda um campo por linha da planilha ("paraQuemDaLinha-57"),
+    # e o Tomcat recusa com 400 um formulário com mais campos que este limite (padrão: 1.000).
+    # Conta: um envio com 4 anos de planilhas (48 arquivos) de ~200 linhas cada dá
+    # perto de 10.000 campos; 20.000 deixa folga. O limite protege a memória do servidor (o
+    # Tomcat lê os campos antes do login ser conferido), mas 20.000 campos curtos são poucos
+    # megabytes, e o formulário inteiro continua limitado a 2MB (max-http-form-post-size).
+    max-parameter-count: 20000
   servlet:
     session:
       cookie:
