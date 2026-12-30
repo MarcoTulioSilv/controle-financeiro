@@ -79,6 +79,73 @@ class LeitorDaPlanilhaTest {
     }
 
     @Test
+    void formulaSemResultadoGuardadoViraProblemaDaLinhaSemInterromperALeitura() {
+        // Arrange: o valor da linha 5 (Transações!C5) é uma fórmula que o arquivo não calculou
+        byte[] arquivo = new PlanilhaSintetica()
+                .despesa(DIA_3, "10.00", "Celular", "Compras")
+                .despesa(DIA_3, "20.00", "Leite", "Alimentação")
+                .formulaSemResultadoEmTransacoes(4, 2, "50+56.18")
+                .emBytes();
+
+        // Act
+        PlanilhaLida planilha = ler(arquivo);
+
+        // Assert
+        assertThat(planilha.linhas()).hasSize(2);
+        LinhaDaPlanilha comFormula = planilha.linhas().getFirst();
+        assertThat(comFormula.valor()).isNull();
+        assertThat(comFormula.problemas()).containsExactly("A célula Transações!C5 tem uma fórmula sem o resultado"
+                + " guardado no arquivo: abra a planilha no Excel, salve e envie de novo.");
+        assertThat(planilha.linhas().get(1).problemas()).isEmpty();
+    }
+
+    @Test
+    void dataComFormulaSemResultadoNaoViraUmaDataInventada() {
+        // Arrange: sem o resultado, o POI leria a data como 31/12/1899
+        byte[] arquivo = new PlanilhaSintetica()
+                .despesa(DIA_3, "10.00", "Pão", "Alimentação")
+                .formulaSemResultadoEmTransacoes(4, 1, "DATE(2026,10,3)")
+                .emBytes();
+
+        // Act
+        LinhaDaPlanilha linha = ler(arquivo).linhas().getFirst();
+
+        // Assert
+        assertThat(linha.data()).isNull();
+        assertThat(linha.problemas()).singleElement().asString().contains("Transações!B5");
+    }
+
+    @Test
+    void textoComFormulaSemResultadoNaoViraZero() {
+        // Arrange: a descrição (Transações!D5) é uma fórmula sem resultado
+        byte[] arquivo = new PlanilhaSintetica()
+                .despesa(DIA_3, "10.00", "Pão", "Alimentação")
+                .formulaSemResultadoEmTransacoes(4, 3, "\"P\"&\"ão\"")
+                .emBytes();
+
+        // Act
+        LinhaDaPlanilha linha = ler(arquivo).linhas().getFirst();
+
+        // Assert
+        assertThat(linha.descricao()).isEmpty();
+        assertThat(linha.problemas()).singleElement().asString().contains("Transações!D5");
+    }
+
+    @Test
+    void saldoInicialComFormulaSemResultadoEhSinalizado() {
+        // Arrange
+        byte[] arquivo = new PlanilhaSintetica().saldoInicialComFormulaSemResultado("1000+500").emBytes();
+
+        // Act
+        PlanilhaLida planilha = ler(arquivo);
+
+        // Assert
+        assertThat(planilha.saldoInicial()).isNull();
+        assertThat(planilha.problemaNoSaldoInicial()).isEqualTo("A célula Resumo!L8 tem uma fórmula sem o"
+                + " resultado guardado no arquivo: abra a planilha no Excel, salve e envie de novo.");
+    }
+
+    @Test
     void ignoraLinhasComAsQuatroCelulasVaziasELeCadaBlocoAteOFim() {
         // Arrange
         byte[] arquivo = new PlanilhaSintetica()

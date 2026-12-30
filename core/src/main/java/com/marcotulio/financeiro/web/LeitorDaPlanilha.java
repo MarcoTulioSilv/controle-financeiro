@@ -105,14 +105,14 @@ final class LeitorDaPlanilha {
         List<LinhaDaPlanilha> linhas = new ArrayList<>();
         for (int indice = PRIMEIRA_LINHA_DE_DADOS; indice <= transacoes.getLastRowNum(); indice++) {
             Row linha = transacoes.getRow(indice);
+            List<String> problemas = new ArrayList<>();
             Cell data = celula(linha, primeiraColuna);
             Cell valor = celula(linha, primeiraColuna + 1);
-            String descricao = texto(celula(linha, primeiraColuna + 2), formatador);
-            String categoria = texto(celula(linha, primeiraColuna + 3), formatador);
-            if (vazia(data) && vazia(valor) && descricao.isEmpty() && categoria.isEmpty()) {
+            String descricao = textoDaLinha(celula(linha, primeiraColuna + 2), problemas, formatador);
+            String categoria = textoDaLinha(celula(linha, primeiraColuna + 3), problemas, formatador);
+            if (vazia(data) && vazia(valor) && descricao.isEmpty() && categoria.isEmpty() && problemas.isEmpty()) {
                 continue;
             }
-            List<String> problemas = new ArrayList<>();
             linhas.add(new LinhaDaPlanilha(
                     indice + 1, // o número que o usuário vê na planilha
                     tipo,
@@ -126,6 +126,10 @@ final class LeitorDaPlanilha {
     }
 
     private static LocalDate data(Cell celula, List<String> problemas, DataFormatter formatador) {
+        if (semResultadoGuardado(celula)) {
+            problemas.add(formulaSemResultado(celula));
+            return null;
+        }
         if (vazia(celula)) {
             problemas.add("Sem data.");
             return null;
@@ -138,6 +142,10 @@ final class LeitorDaPlanilha {
     }
 
     private static BigDecimal valor(Cell celula, List<String> problemas, DataFormatter formatador) {
+        if (semResultadoGuardado(celula)) {
+            problemas.add(formulaSemResultado(celula));
+            return null;
+        }
         if (vazia(celula)) {
             problemas.add("Sem valor.");
             return null;
@@ -156,6 +164,9 @@ final class LeitorDaPlanilha {
 
     private static PlanilhaLida comSaldoInicial(
             String nomeDoArquivo, Cell celula, List<LinhaDaPlanilha> linhas, DataFormatter formatador) {
+        if (semResultadoGuardado(celula)) {
+            return new PlanilhaLida(nomeDoArquivo, null, formulaSemResultado(celula), linhas);
+        }
         if (vazia(celula)) {
             return new PlanilhaLida(nomeDoArquivo, null, null, linhas);
         }
@@ -189,6 +200,30 @@ final class LeitorDaPlanilha {
      */
     private static BigDecimal comEscalaDois(BigDecimal valor) {
         return valor.setScale(2, RoundingMode.HALF_EVEN);
+    }
+
+    /**
+     * O Excel guarda, junto com cada fórmula, o último resultado calculado. Um arquivo gerado por
+     * outro programa pode trazer só a fórmula. Sem o resultado, o POI leria zero (ou a data
+     * 31/12/1899) no lugar do valor: a célula vira um problema da linha, e não um valor inventado.
+     */
+    private static boolean semResultadoGuardado(Cell celula) {
+        return celula != null && celula.getCellType() == CellType.FORMULA && ((XSSFCell) celula).getRawValue() == null;
+    }
+
+    /** A mensagem diz a aba e a célula ("Transações!C5"); o arquivo e a linha aparecem na prévia. */
+    private static String formulaSemResultado(Cell celula) {
+        return "A célula " + celula.getSheet().getSheetName() + "!" + celula.getAddress().formatAsString()
+                + " tem uma fórmula sem o resultado guardado no arquivo: abra a planilha no Excel, salve e envie de novo.";
+    }
+
+    /** O texto da descrição ou da categoria; uma fórmula sem resultado vira problema da linha. */
+    private static String textoDaLinha(Cell celula, List<String> problemas, DataFormatter formatador) {
+        if (semResultadoGuardado(celula)) {
+            problemas.add(formulaSemResultado(celula));
+            return "";
+        }
+        return texto(celula, formatador);
     }
 
     /** Numa fórmula, o tipo do resultado guardado; nas demais células, o tipo da própria célula. */

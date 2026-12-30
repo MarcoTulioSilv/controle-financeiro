@@ -4,6 +4,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Row;
@@ -36,6 +38,7 @@ final class PlanilhaSintetica {
     private final CellStyle estiloDeData = pasta.createCellStyle();
     private int proximaDespesa = PRIMEIRA_LINHA_DE_DADOS;
     private int proximaRenda = PRIMEIRA_LINHA_DE_DADOS;
+    private final List<XSSFCell> formulasSemResultado = new ArrayList<>();
 
     PlanilhaSintetica() {
         estiloDeData.setDataFormat(pasta.getCreationHelper().createDataFormat().getFormat("dd/mm/yyyy"));
@@ -84,6 +87,25 @@ final class PlanilhaSintetica {
         return this;
     }
 
+    /**
+     * Troca uma célula da aba Transações (linha e coluna a partir de zero) por uma fórmula sem o
+     * resultado guardado, como num arquivo gerado por um programa que não calcula as fórmulas.
+     */
+    PlanilhaSintetica formulaSemResultadoEmTransacoes(int linha, int coluna, String formula) {
+        XSSFCell celula = celula(transacoes, linha, coluna, CellType.FORMULA);
+        celula.setCellFormula(formula);
+        formulasSemResultado.add(celula);
+        return this;
+    }
+
+    /** O saldo inicial como uma fórmula sem o resultado guardado. */
+    PlanilhaSintetica saldoInicialComFormulaSemResultado(String formula) {
+        XSSFCell celula = celula(resumo, 7, COLUNA_L, CellType.FORMULA);
+        celula.setCellFormula(formula);
+        formulasSemResultado.add(celula);
+        return this;
+    }
+
     /** Pula uma linha do bloco de despesas, deixando as quatro células vazias. */
     PlanilhaSintetica linhaVaziaNasDespesas() {
         proximaDespesa++;
@@ -112,6 +134,11 @@ final class PlanilhaSintetica {
     byte[] emBytes() {
         try (pasta; ByteArrayOutputStream saida = new ByteArrayOutputStream()) {
             pasta.getCreationHelper().createFormulaEvaluator().evaluateAll();
+            for (XSSFCell celula : formulasSemResultado) {
+                if (celula.getCTCell().isSetV()) {
+                    celula.getCTCell().unsetV(); // apaga o resultado: fica só a fórmula
+                }
+            }
             pasta.write(saida);
             return saida.toByteArray();
         } catch (IOException erro) {
